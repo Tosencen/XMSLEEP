@@ -885,7 +885,7 @@ fun MainScreen(
                         textSize = 10.sp,
                         sideMargins = 16.dp,
                         minSpacing = 4.dp,
-                        durationMillis = 240,
+                        durationMillis = 220,
                     )
                 }
             }
