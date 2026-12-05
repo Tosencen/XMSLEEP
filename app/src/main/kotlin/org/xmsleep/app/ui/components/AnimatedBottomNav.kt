@@ -152,16 +152,10 @@ fun AnimatedBottomNav(
             iconPx + iconMarginPx + minOf(titleWidthsPx[id] ?: 0f, titleAllowancePx) + pad * 2
         fun activeWidth(id: Int): Dp = with(density) { activeWidthPx(id).toDp() }
 
-        // 间距按最长标题预留，切换时图标位置不跳动
-        val reservedActiveWidthPx =
-            iconPx + iconMarginPx + minOf(maxTitlePx, titleAllowancePx) + pad * 2
-        // 剩余空间尽量平分给各项间距（不小于求解出的最小间距）
-        val gapPx = if (n > 1) {
-            ((availPx - reservedActiveWidthPx - inactiveWidthPx * (n - 1)) / (n - 1))
-                .coerceAtLeast(gap)
-        } else {
-            0f
-        }
+        // 剩余空间由各项间距平分吸收，整行始终铺满可用宽度，
+        // 起点固定在左边距 → 左右留白天然对称，且切换时起点不移动
+        fun computeGapPx(contentWidthPx: Float): Float =
+            if (n > 1) ((availPx - contentWidthPx) / (n - 1)).coerceAtLeast(gap) else 0f
 
         val transition = updateTransition(targetState = selectedId, label = "AnimatedBottomNav")
         val dpSpec = tween<Dp>(durationMillis, easing = NavDecelerateEasing)
@@ -185,13 +179,12 @@ fun AnimatedBottomNav(
             val widths = IntArray(n) { i ->
                 if (i == activeIdx) activeWidthPx(items[i].id).roundToInt() else inactiveWidthPx.roundToInt()
             }
-            val total = widths.sum() + gapPx.roundToInt() * (n - 1)
-            val start = sidePx.roundToInt() + (containerWidthPx.roundToInt() - total) / 2
+            val gap = computeGapPx(widths.sum().toFloat()).roundToInt()
             val xs = IntArray(n)
-            var cursor = start
+            var cursor = sidePx.roundToInt()
             for (i in 0 until n) {
                 xs[i] = cursor
-                cursor += widths[i] + gapPx.roundToInt()
+                cursor += widths[i] + gap
             }
             return xs
         }
@@ -266,14 +259,14 @@ fun AnimatedBottomNav(
 
             // 用动画中的实际宽度排布，整行在可用空间内居中
             val itemWidthsPx = itemPlaceables.map { it.width }
-            val totalPx = itemWidthsPx.sum() + gapPx.roundToInt() * (n - 1)
-            val startX = sidePx.roundToInt() + (containerWidthPx.roundToInt() - totalPx) / 2
+            // 剩余空间平分给各项间距，整行铺满可用宽度；起点固定在左边距
+            val gapPx = computeGapPx(itemWidthsPx.sum().toFloat()).roundToInt()
 
             val slotX = IntArray(n)
-            var cursor = startX
+            var cursor = sidePx.roundToInt()
             for (i in 0 until n) {
                 slotX[i] = cursor
-                cursor += itemWidthsPx[i] + gapPx.roundToInt()
+                cursor += itemWidthsPx[i] + gapPx
             }
 
             layout(containerWidthPx.roundToInt(), containerHeightPx) {
