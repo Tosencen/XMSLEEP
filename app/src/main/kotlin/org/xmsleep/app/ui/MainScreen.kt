@@ -5,8 +5,6 @@ import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.*
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,14 +12,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import org.xmsleep.app.Constants
-import androidx.compose.material.icons.filled.Favorite // explicit for icon resolution
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -48,7 +45,6 @@ import org.xmsleep.app.ui.tomato.TomatoTimerScreen
 import org.xmsleep.app.utils.Logger
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
@@ -58,6 +54,8 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import org.xmsleep.app.ui.components.LocalFrostedHazeState
+import org.xmsleep.app.ui.components.AnimatedBottomNav
+import org.xmsleep.app.ui.components.AnimatedNavItem
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -811,9 +809,9 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = 22.dp)
                         .padding(bottom = 32.dp)
-                        .clip(MaterialTheme.shapes.extraLarge)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(40.dp))
                         .hazeChild(
                             state = hazeState
                         ) {
@@ -822,7 +820,7 @@ fun MainScreen(
                             backgroundColor = navBarBackgroundColor
                         },
                     color = Color.Transparent,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(40.dp),
                     border = androidx.compose.foundation.BorderStroke(
                         width = 0.5.dp,
                         brush = androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -833,64 +831,62 @@ fun MainScreen(
                         )
                     )
                 ) {
-                    Row(
+                    AnimatedBottomNav(
+                        items = buildList {
+                            // 白噪音 Tab（长按显示开发者信）
+                            add(AnimatedNavItem(
+                                id = 1,
+                                icon = Icons.Default.LocalFlorist,
+                                label = context.getString(R.string.tab_white_noise),
+                                onLongClick = { showDeveloperLetter = true },
+                            ))
+                            // 繁星 Tab
+                            add(AnimatedNavItem(
+                                id = 2,
+                                icon = Icons.Default.Satellite,
+                                label = context.getString(R.string.tab_starsky),
+                            ))
+                            // 电台 Tab（可按设置显隐）
+                            if (showRadioTab) {
+                                add(AnimatedNavItem(
+                                    id = 5,
+                                    icon = Icons.Default.Radio,
+                                    label = context.getString(R.string.tab_radio),
+                                ))
+                            }
+                            // 呼吸 Tab（可按设置显隐）
+                            if (showBreathingTab) {
+                                add(AnimatedNavItem(
+                                    id = 4,
+                                    icon = Icons.Default.SelfImprovement,
+                                    label = context.getString(R.string.tab_breathing),
+                                ))
+                            }
+                            // 设置 Tab
+                            add(AnimatedNavItem(
+                                id = 3,
+                                icon = Icons.Default.Settings,
+                                label = context.getString(R.string.tab_settings),
+                            ))
+                        },
+                        selectedId = selectedItem,
+                        onItemSelected = { selectedItem = it },
                         modifier = Modifier
-                            .padding(horizontal = 4.dp)
                             .fillMaxWidth()
                             .height(80.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 白噪音 Tab
-                        NavigationBarItem(
-                            selected = selectedItem == 1,
-                            onClick = { selectedItem = 1 },
-                            onLongClick = { showDeveloperLetter = true },
-                            icon = Icons.Default.LocalFlorist,
-                            label = context.getString(R.string.tab_white_noise),
-                            modifier = Modifier.weight(1f)
-                        )
-                        
-                        // 繁星 Tab
-                        NavigationBarItem(
-                            selected = selectedItem == 2,
-                            onClick = { selectedItem = 2 },
-                            icon = Icons.Default.Satellite,
-                            label = context.getString(R.string.tab_starsky),
-                            modifier = Modifier.weight(1f)
-                        )
-                        
-                        // 电台 Tab
-                        if (showRadioTab) {
-                        NavigationBarItem(
-                            selected = selectedItem == 5,
-                            onClick = { selectedItem = 5 },
-                            icon = Icons.Default.Radio,
-                            label = context.getString(R.string.tab_radio),
-                            modifier = Modifier.weight(1f)
-                        )
-                        }
-                        
-                        // 呼吸 Tab
-                        if (showBreathingTab) {
-                        NavigationBarItem(
-                            selected = selectedItem == 4,
-                            onClick = { selectedItem = 4 },
-                            icon = Icons.Default.SelfImprovement,
-                            label = context.getString(R.string.tab_breathing),
-                            modifier = Modifier.weight(1f)
-                        )
-                        }
-                        
-                        // 设置 Tab
-                        NavigationBarItem(
-                            selected = selectedItem == 3,
-                            onClick = { selectedItem = 3 },
-                            icon = Icons.Default.Settings,
-                            label = context.getString(R.string.tab_settings),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                        selectedColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        unselectedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        pillColor = MaterialTheme.colorScheme.primaryContainer,
+                        textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconSize = 20.dp,
+                        iconMargin = 4.dp,
+                        itemPadding = 16.dp,
+                        pillHeight = 48.dp,
+                        textSize = 10.sp,
+                        sideMargins = 16.dp,
+                        minSpacing = 4.dp,
+                        durationMillis = 240,
+                    )
                 }
             }
         }
@@ -1110,66 +1106,6 @@ private fun rememberTabVisibility(
     }
 
     return remember { derivedStateOf { showTab } }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun NavigationBarItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String?,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null
-) {
-    val iconColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    }
-
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (selected) 1f else 0.95f,
-        animationSpec = androidx.compose.animation.core.spring(
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy
-        ),
-        label = "nav_item_scale"
-    )
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .padding(horizontal = 6.dp, vertical = 8.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(24.dp),
-            tint = iconColor
-        )
-
-        if (label != null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = iconColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
 }
 
 private var hasCheckedRecentPlayOnLaunch = false

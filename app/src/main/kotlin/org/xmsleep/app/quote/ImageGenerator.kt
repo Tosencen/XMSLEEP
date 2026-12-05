@@ -177,7 +177,7 @@ object ImageGenerator {
         val textBlockCenter = fm1.ascent + 48f + fm2.descent
         val appNameY = qrCenterY - textBlockCenter / 2f
         canvas.drawText("XMSLEEP", padding, appNameY, appNamePaint)
-        canvas.drawText("白噪音助眠应用", padding, appNameY + 48f, appDescPaint)
+        canvas.drawText(context.getString(R.string.share_app_desc), padding, appNameY + 48f, appDescPaint)
         
         Logger.d("ImageGenerator", "图片生成完成: ${bitmap.width}x${bitmap.height}")
         return bitmap

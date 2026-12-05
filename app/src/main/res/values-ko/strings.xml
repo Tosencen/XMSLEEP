@@ -670,6 +670,10 @@
     <string name="volume_adjusted">볼륨 조절됨</string>
     <string name="play_failed_no_audio_file">재생 실패: 오디오 파일을 가져올 수 없습니다</string>
     <string name="play_failed">재생 실패: %1$s</string>
+    <string name="audio_play_error_file">파일이 없거나 접근 권한이 없습니다</string>
+    <string name="audio_play_error_decoder">기기 디코더를 일시적으로 사용할 수 없습니다</string>
+    <string name="audio_play_error_format">지원하지 않는 오디오 형식이거나 파일이 손상되었습니다</string>
+    <string name="audio_play_error_unknown">이 오디오를 재생할 수 없습니다</string>
     <string name="load_quote_failed">명언 로드 실패</string>
     <string name="log_copied_to_clipboard">로그가 클립보드에 복사됨</string>
     <string name="share_failed">공유 실패: %1$s</string>
@@ -770,4 +774,16 @@
     <string name="weather_qweather_error_code">QWeather가 code=%1$s을(를) 반환했습니다 (Key가 유효하지 않거나 권한 부족)</string>
     <string name="meditation_downloaded">다운로드 완료</string>
     <string name="meditation_download_failed">다운로드 실패</string>
+    <string name="cd_download">다운로드</string>
+    <string name="cd_daily_quote">오늘의 한마디</string>
+    <string name="cd_local_audio">로컬 오디오</string>
+    <string name="cd_storage">저장 관리</string>
+    <string name="cd_copy_log">로그 복사</string>
+    <string name="cd_weather_settings">날씨 설정</string>
+    <string name="cd_volume">볼륨 조절</string>
+    <string name="debug_log_title">로그 불러오기(제목을 눌러 숨기기)</string>
+    <string name="action_copy">복사</string>
+    <string name="radio_online_count">%1$d명</string>
+    <string name="share_app_desc">백색소음 수면 앱</string>
+    <string name="share_text">XMSLEEP - 백색소음 수면 앱</string>
 </resources>

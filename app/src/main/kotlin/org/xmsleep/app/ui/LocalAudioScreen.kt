@@ -68,6 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.xmsleep.app.R
+import androidx.compose.ui.res.stringResource
 import org.xmsleep.app.audio.AudioManager
 import org.xmsleep.app.audio.LocalAudioPlayer
 import org.xmsleep.app.audio.PlayMode
@@ -1035,7 +1036,7 @@ fun LocalAudioItem(
                             )
                         }
                         IconButton(onClick = onVolumeClick, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "调节音量", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.cd_volume), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                         }
                     }
                 }

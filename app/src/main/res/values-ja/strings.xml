@@ -673,6 +673,10 @@
     <string name="volume_adjusted">音量を調整しました</string>
     <string name="play_failed_no_audio_file">再生失敗: オーディオファイルを取得できません</string>
     <string name="play_failed">再生失敗: %1$s</string>
+    <string name="audio_play_error_file">ファイルが存在しないか、アクセス権限がありません</string>
+    <string name="audio_play_error_decoder">端末のデコーダーを一時的に使用できません</string>
+    <string name="audio_play_error_format">非対応の音声形式、またはファイルが破損しています</string>
+    <string name="audio_play_error_unknown">この音声を再生できません</string>
     <string name="load_quote_failed">名言の読み込みに失敗しました</string>
     <string name="log_copied_to_clipboard">ログがクリップボードにコピーされました</string>
     <string name="share_failed">共有失敗: %1$s</string>
@@ -773,4 +777,16 @@
     <string name="weather_qweather_error_code">QWeather が code=%1$s を返しました（Key が無効または権限不足）</string>
     <string name="meditation_downloaded">ダウンロード済み</string>
     <string name="meditation_download_failed">ダウンロードに失敗しました</string>
+    <string name="cd_download">ダウンロード</string>
+    <string name="cd_daily_quote">今日の一言</string>
+    <string name="cd_local_audio">ローカル音声</string>
+    <string name="cd_storage">ストレージ管理</string>
+    <string name="cd_copy_log">ログをコピー</string>
+    <string name="cd_weather_settings">天気設定</string>
+    <string name="cd_volume">音量調整</string>
+    <string name="debug_log_title">ログを読み込む（タイトルをタップで隠す）</string>
+    <string name="action_copy">コピー</string>
+    <string name="radio_online_count">%1$d 人</string>
+    <string name="share_app_desc">ホワイトノイズ睡眠アプリ</string>
+    <string name="share_text">XMSLEEP - ホワイトノイズ睡眠アプリ</string>
 </resources>

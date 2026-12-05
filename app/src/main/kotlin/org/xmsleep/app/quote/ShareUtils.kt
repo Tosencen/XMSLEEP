@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.xmsleep.app.R
 import org.xmsleep.app.utils.Logger
 import java.io.File
 import java.io.FileOutputStream
@@ -48,8 +49,8 @@ object ShareUtils {
                 val shareText = """
                     ${quote.text}
                     — ${quote.author}
-                    
-                    来自 XMSLEEP - 白噪音助眠应用
+
+                    ${context.getString(R.string.share_text)}
                     下载地址：https://github.com/Tosencen/XMSLEEP/releases
                 """.trimIndent()
                 

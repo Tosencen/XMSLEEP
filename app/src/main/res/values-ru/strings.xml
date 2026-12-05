@@ -709,6 +709,10 @@
     <string name="volume_adjusted">Громкость отрегулирована</string>
     <string name="play_failed_no_audio_file">Ошибка воспроизведения: не удалось получить аудиофайл</string>
     <string name="play_failed">Ошибка воспроизведения: %1$s</string>
+    <string name="audio_play_error_file">Файл не найден или нет доступа</string>
+    <string name="audio_play_error_decoder">Декодер устройства временно недоступен</string>
+    <string name="audio_play_error_format">Формат не поддерживается или файл повреждён</string>
+    <string name="audio_play_error_unknown">Не удаётся воспроизвести этот файл</string>
     <string name="load_quote_failed">Не удалось загрузить цитату</string>
     <string name="log_copied_to_clipboard">Журнал скопирован в буфер обмена</string>
     <string name="share_failed">Ошибка отправки: %1$s</string>
@@ -818,4 +822,16 @@
     <string name="weather_qweather_error_code">QWeather вернул code=%1$s (недействительный Key или недостаточно прав)</string>
     <string name="meditation_downloaded">Загружено</string>
     <string name="meditation_download_failed">Не удалось скачать</string>
+    <string name="cd_download">Скачать</string>
+    <string name="cd_daily_quote">Цитата дня</string>
+    <string name="cd_local_audio">Локальное аудио</string>
+    <string name="cd_storage">Хранилище</string>
+    <string name="cd_copy_log">Копировать журнал</string>
+    <string name="cd_weather_settings">Настройки погоды</string>
+    <string name="cd_volume">Громкость</string>
+    <string name="debug_log_title">Загрузить журнал (нажмите заголовок, чтобы скрыть)</string>
+    <string name="action_copy">Копировать</string>
+    <string name="radio_online_count">%1$d в сети</string>
+    <string name="share_app_desc">Приложение для сна с белым шумом</string>
+    <string name="share_text">Из XMSLEEP - Приложение для сна с белым шумом</string>
 </resources>

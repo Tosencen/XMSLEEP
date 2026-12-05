@@ -43,6 +43,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.xmsleep.app.R
+import androidx.compose.ui.res.stringResource
 import org.xmsleep.app.quote.DailyImageProvider
 import org.xmsleep.app.utils.Logger
 
@@ -460,7 +461,7 @@ fun StarSkyScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = "每日一言",
+                        contentDescription = stringResource(R.string.cd_daily_quote),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -471,7 +472,7 @@ fun StarSkyScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Folder,
-                        contentDescription = "本地音频",
+                        contentDescription = stringResource(R.string.cd_local_audio),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -482,7 +483,7 @@ fun StarSkyScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Inventory2,
-                        contentDescription = "存储管理",
+                        contentDescription = stringResource(R.string.cd_storage),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -511,7 +512,7 @@ fun StarSkyScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "📋 加载日志（点击标题隐藏）",
+                            text = stringResource(R.string.debug_log_title),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -528,12 +529,12 @@ fun StarSkyScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "复制日志",
+                                contentDescription = stringResource(R.string.cd_copy_log),
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "复制",
+                                text = stringResource(R.string.action_copy),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }

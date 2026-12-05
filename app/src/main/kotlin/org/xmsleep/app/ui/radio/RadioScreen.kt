@@ -688,7 +688,7 @@ private fun RoomCard(
                     }
                 )
                 Text(
-                    text = "${room.userName} · ${room.online} 人",
+                    text = "${room.userName} · ${stringResource(R.string.radio_online_count, room.online)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (!isLive)
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)

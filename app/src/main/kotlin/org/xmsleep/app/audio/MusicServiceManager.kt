@@ -205,15 +205,22 @@ class MusicServiceManager private constructor() {
     fun stopMusicService(context: Context) {
         try {
             if (isServiceBound) {
-                context.unbindService(serviceConnection)
+                // unbindService 在「连接实际未注册」时会抛 IllegalArgumentException（isServiceBound 与
+                // 系统侧状态不同步，例如 bind 请求还在路上就走到停止）。异常若向上冒泡，后面的
+                // stopService 就不会执行，前台服务和通知会残留，因此这里单独兜住。
+                try {
+                    context.unbindService(serviceConnection)
+                } catch (e: Exception) {
+                    Logger.w(TAG, "解绑 MusicService 失败（忽略）: ${e.message}")
+                }
                 isServiceBound = false
             }
             bindRequested = false
+            musicService = null
 
             val serviceIntent = Intent(context, MusicService::class.java)
             context.stopService(serviceIntent)
 
-            musicService = null
             Logger.d(TAG, "MusicService 已停止")
         } catch (e: Exception) {
             Logger.e(TAG, "停止 MusicService 失败: ${e.message}", e)

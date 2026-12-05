@@ -693,6 +693,10 @@
     <string name="volume_adjusted">音量已调节</string>
     <string name="play_failed_no_audio_file">播放失败: 无法获取音频文件</string>
     <string name="play_failed">播放失败: %1$s</string>
+    <string name="audio_play_error_file">文件不存在或无访问权限</string>
+    <string name="audio_play_error_decoder">设备解码器暂时不可用</string>
+    <string name="audio_play_error_format">音频格式不支持或文件已损坏</string>
+    <string name="audio_play_error_unknown">音频无法播放</string>
     <string name="load_quote_failed">加载名句失败</string>
     <string name="log_copied_to_clipboard">日志已复制到剪贴板</string>
     <string name="share_failed">分享失败: %1$s</string>
@@ -771,4 +775,16 @@
     <string name="weather_qweather_error_code">和风返回 code=%1$s（Key 无效或权限不足）</string>
     <string name="meditation_downloaded">已下载</string>
     <string name="meditation_download_failed">下载失败</string>
+    <string name="cd_download">下载</string>
+    <string name="cd_daily_quote">每日一言</string>
+    <string name="cd_local_audio">本地音频</string>
+    <string name="cd_storage">存储管理</string>
+    <string name="cd_copy_log">复制日志</string>
+    <string name="cd_weather_settings">天气设置</string>
+    <string name="cd_volume">调节音量</string>
+    <string name="debug_log_title">加载日志（点击标题隐藏）</string>
+    <string name="action_copy">复制</string>
+    <string name="radio_online_count">%1$d 人</string>
+    <string name="share_app_desc">白噪音助眠应用</string>
+    <string name="share_text">来自 XMSLEEP - 白噪音助眠应用</string>
 </resources>

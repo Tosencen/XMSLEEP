@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.xmsleep.app.R
+import androidx.compose.ui.res.stringResource
 import org.xmsleep.app.ui.components.FrostedPopup
 import org.xmsleep.app.ui.components.FrostedGlassSheet
 import org.xmsleep.app.audio.AudioCacheManager
@@ -280,7 +281,7 @@ fun StorageManagementDialog(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Outlined.Download,
-                                                            contentDescription = "下载",
+                                                            contentDescription = stringResource(R.string.cd_download),
                                                             modifier = Modifier.size(18.dp)
                                                         )
                                                     }

@@ -689,6 +689,10 @@
     <string name="volume_adjusted">Volume Adjusted</string>
     <string name="play_failed_no_audio_file">Play failed: Unable to get audio file</string>
     <string name="play_failed">Play failed: %1$s</string>
+    <string name="audio_play_error_file">File not found or no access permission</string>
+    <string name="audio_play_error_decoder">Audio decoder temporarily unavailable</string>
+    <string name="audio_play_error_format">Unsupported audio format or corrupted file</string>
+    <string name="audio_play_error_unknown">Unable to play this audio file</string>
     <string name="load_quote_failed">Failed to load quote</string>
     <string name="log_copied_to_clipboard">Log copied to clipboard</string>
     <string name="share_failed">Share failed: %1$s</string>
@@ -780,4 +784,16 @@
     <string name="weather_qweather_error_code">QWeather returned code=%1$s (invalid Key or insufficient permission)</string>
     <string name="meditation_downloaded">Downloaded</string>
     <string name="meditation_download_failed">Download failed</string>
+    <string name="cd_download">Download</string>
+    <string name="cd_daily_quote">Daily quote</string>
+    <string name="cd_local_audio">Local audio</string>
+    <string name="cd_storage">Storage</string>
+    <string name="cd_copy_log">Copy log</string>
+    <string name="cd_weather_settings">Weather settings</string>
+    <string name="cd_volume">Volume</string>
+    <string name="debug_log_title">Load log (tap title to hide)</string>
+    <string name="action_copy">Copy</string>
+    <string name="radio_online_count">%1$d online</string>
+    <string name="share_app_desc">White noise sleep app</string>
+    <string name="share_text">From XMSLEEP - White noise sleep app</string>
 </resources>
