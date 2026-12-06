@@ -121,12 +121,25 @@ Built with Material Design 3 guidelines, the app features a clean and beautiful 
 
 ## 📦 Current Version
 
-- **Version**: 2.3.5
-- **Version Code**: 50
+- **Version**: 2.3.6
+- **Version Code**: 51
 - **Min SDK**: Android 8.0 (API 26)
 - **Target SDK**: Android 15 (API 35)
 
 ## 🆕 Latest Updates
+
+### v2.3.6
+
+#### 🎨 New Features
+- **Capsule bottom navigation**: The bottom bar now uses a capsule style with a smooth sliding indicator; Haze blur, long-press easter egg and dynamic tab visibility are preserved
+
+#### 🐛 Fixes
+- **Navigation edge-hugging and lag**: Fixed the capsule hugging the edge on the last tab on narrow screens and stuttering transitions; fixed the bar sitting too far right with asymmetric side margins
+- **Local audio playback**: Switched to a single ExoPlayer instance, fixing decoder allocation storms and out-of-bounds playback positions, with automatic retry
+
+#### ✨ Improvements
+- **Smoother tab switching**: Replaced AnimatedContent's dual-page coexistence with Crossfade + independent graphicsLayer slide-in, cutting main-thread blocking during switches from 1400-1700ms to 366ms
+- **Instant Settings**: Persistent settings cache with category-level lazy loading — re-entry 128ms→23ms, scroll position preserved across tab switches
 
 ### v2.3.5
 
