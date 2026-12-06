@@ -15,7 +15,9 @@ import org.xmsleep.app.Constants
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -479,7 +481,7 @@ fun MainScreen(
                     return@composable
                 }
                 // 主页面：直接根据 selectedItem 切换内容（支持左右滑动切换）
-                AnimatedContent(
+                androidx.compose.animation.Crossfade(
                     targetState = selectedItem,
                     modifier = Modifier
                         .fillMaxSize()
@@ -520,28 +522,44 @@ fun MainScreen(
                                 accumulatedDrag += dragAmount
                             }
                         },
-                    transitionSpec = {
-                        val tabOrder = mapOf(1 to 0, 2 to 1, 5 to 2, 4 to 3, 3 to 4)
-                        val fromPos = tabOrder[initialState] ?: 0
-                        val toPos = tabOrder[targetState] ?: 0
-                        val direction = if (toPos > fromPos) 1 else -1
-                        slideInHorizontally(
-                            initialOffsetX = { fullWidth -> fullWidth * direction },
-                            animationSpec = tween(Constants.ANIM_PAGE_SWITCH_DURATION_MS, easing = FastOutSlowInEasing)
-                        ) + fadeIn(animationSpec = tween(Constants.ANIM_PAGE_SWITCH_DURATION_MS)) togetherWith
-                        slideOutHorizontally(
-                            targetOffsetX = { fullWidth -> -fullWidth * direction },
-                            animationSpec = tween(Constants.ANIM_PAGE_SWITCH_DURATION_MS, easing = FastOutSlowInEasing)
-                        ) + fadeOut(animationSpec = tween(Constants.ANIM_PAGE_SWITCH_DURATION_MS))
-                    },
+                    // 不做淡入淡出（旧页立即移除、新页立即挂载），横向滑动由下方 graphicsLayer 独立完成，
+                    // 避免 AnimatedContent/Crossfade 的双页共存造成主线程阻塞
+                    animationSpec = tween(0),
                     label = "tab_switch"
                 ) { currentTab ->
+                    // 新页面横向滑入：用 graphicsLayer 位移实现，不做双页共存，
+                    // 避免 AnimatedContent 同时渲染新旧两页导致的严重掉帧
+                    val tabOrder = remember { mapOf(1 to 0, 2 to 1, 5 to 2, 4 to 3, 3 to 4) }
+                    val slideOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+                    val slideDirection = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+                    var prevTab by remember { mutableStateOf(currentTab) }
+                    LaunchedEffect(currentTab) {
+                        val fromPos = tabOrder[prevTab] ?: 0
+                        val toPos = tabOrder[currentTab] ?: 0
+                        val direction = if (toPos > fromPos) 1f else -1f
+                        slideDirection.floatValue = direction
+                        prevTab = currentTab
+                        slideOffset.snapTo(1f)
+                        slideOffset.animateTo(
+                            0f,
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        )
+                    }
                     // tab 切换时，触发浮动按钮收缩
                     LaunchedEffect(currentTab) {
                         shouldCollapseFloatingButton = true
                         delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
                         shouldCollapseFloatingButton = false
                     }
+                    var pageWidthPx by remember { mutableIntStateOf(0) }
+                    val slideModifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { pageWidthPx = it.width }
+                        .graphicsLayer {
+                            // 新页面从切换方向侧滑入，用 translationX 避免触发重新布局
+                            translationX = slideOffset.value * slideDirection.floatValue * pageWidthPx
+                        }
+                    Box(modifier = slideModifier) {
                     when (currentTab) {
                         1 -> {
                             // 白噪音页面
@@ -696,6 +714,7 @@ fun MainScreen(
                             )
                         }
                         else -> { /* 不应该到达这里 */ }
+                    }
                     }
                 }
             }
