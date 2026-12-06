@@ -12,7 +12,7 @@
 
 [下载应用](#下载) • [功能特性](#功能特性) • [使用说明](#使用说明) • [网页版](#-网页版)
 
-**Language**: 中文 | [繁體中文](README_ZH_TW.md) | [English](README_EN.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [日本語](README_JA.md)
+**Language**: 中文 | [繁體中文](docs/README_ZH_TW.md) | [English](docs/README_EN.md) | [한국어](docs/README_KO.md) | [Русский](docs/README_RU.md) | [日本語](docs/README_JA.md)
 
 <a href="https://hellogithub.com/repository/Tosencen/XMSLEEP" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=3cbf370c9f534ea3bf3695b7f9b8bd19&claim_uid=Gxvd2eIyHm54S9p" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </div>
@@ -24,24 +24,24 @@
 <table>
   <tr>
     <td align="center">
-      <a href="screenshots/1.jpg"><img src="screenshots/1.jpg" alt="截图1" width="200"/></a>
+      <a href="docs/screenshots/1.jpg"><img src="docs/screenshots/1.jpg" alt="截图1" width="200"/></a>
     </td>
     <td align="center">
-      <a href="screenshots/2.jpg"><img src="screenshots/2.jpg" alt="截图2" width="200"/></a>
+      <a href="docs/screenshots/2.jpg"><img src="docs/screenshots/2.jpg" alt="截图2" width="200"/></a>
     </td>
     <td align="center">
-      <a href="screenshots/3.jpg"><img src="screenshots/3.jpg" alt="截图3" width="200"/></a>
+      <a href="docs/screenshots/3.jpg"><img src="docs/screenshots/3.jpg" alt="截图3" width="200"/></a>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <a href="screenshots/4.jpg"><img src="screenshots/4.jpg" alt="截图4" width="200"/></a>
+      <a href="docs/screenshots/4.jpg"><img src="docs/screenshots/4.jpg" alt="截图4" width="200"/></a>
     </td>
     <td align="center">
-      <a href="screenshots/5.jpg"><img src="screenshots/5.jpg" alt="截图5" width="200"/></a>
+      <a href="docs/screenshots/5.jpg"><img src="docs/screenshots/5.jpg" alt="截图5" width="200"/></a>
     </td>
     <td align="center">
-      <a href="screenshots/6.jpg"><img src="screenshots/6.jpg" alt="截图6" width="200"/></a>
+      <a href="docs/screenshots/6.jpg"><img src="docs/screenshots/6.jpg" alt="截图6" width="200"/></a>
     </td>
   </tr>
 </table>
@@ -373,7 +373,7 @@ XMSLEEP 是一个专注于白噪音播放的 Android 应用，提供多种自然
 
 ### 随喜
 
-<img src="wechat_donate_qr.jpg" width="200" />
+<img src="docs/wechat_donate_qr.jpg" width="200" />
 
 © 2026 XMSLEEP. All rights reserved.
 

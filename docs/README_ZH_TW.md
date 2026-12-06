@@ -5,14 +5,14 @@
 
 一個專注於白噪音播放的 Android 應用，幫助你放鬆、專注和入眠。
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-blue.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-green.svg)](https://www.android.com/)
 [![Web](https://img.shields.io/badge/Web-線上播放-black.svg)](https://tosencen.github.io/XMSLEEP/player.html)
 
 [下載應用](#下載) • [功能特性](#功能特性) • [使用說明](#使用說明) • [網頁版](#-網頁版)
 
-**Language**: [中文](README.md) | 繁體中文 | [English](README_EN.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [日本語](README_JA.md)
+**Language**: [中文](../README.md) | 繁體中文 | [English](README_EN.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [日本語](README_JA.md)
 
 <a href="https://hellogithub.com/repository/Tosencen/XMSLEEP" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=3cbf370c9f534ea3bf3695b7f9b8bd19&claim_uid=Gxvd2eIyHm54S9p" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </div>
@@ -312,7 +312,7 @@ XMSLEEP 是一個專注於白噪音播放的 Android 應用，提供多種自然
 
 ## 📄 許可證
 
-本專案採用 [MIT License](LICENSE) 許可證。
+本專案採用 [MIT License](../LICENSE) 許可證。
 
 ## 🤝 貢獻
 

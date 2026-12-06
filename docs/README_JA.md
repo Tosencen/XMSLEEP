@@ -5,14 +5,14 @@
 
 ホワイトノイズと自然音を再生する Android アプリ。リラックス、集中、睡眠をサポートします。
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-blue.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-green.svg)](https://www.android.com/)
 [![Web](https://img.shields.io/badge/Web-オンライン再生-black.svg)](https://tosencen.github.io/XMSLEEP/player.html)
 
 [ダウンロード](#ダウンロード) • [機能](#機能) • [使い方](#使い方) • [ウェブ版](#-ウェブ版)
 
-**Language**: [中文](README.md) | [繁體中文](README_ZH_TW.md) | [English](README_EN.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | 日本語
+**Language**: [中文](../README.md) | [繁體中文](README_ZH_TW.md) | [English](README_EN.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | 日本語
 
 <a href="https://hellogithub.com/repository/Tosencen/XMSLEEP" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=3cbf370c9f534ea3bf3695b7f9b8bd19&claim_uid=Gxvd2eIyHm54S9p" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </div>
@@ -310,7 +310,7 @@ XMSLEEP はホワイトノイズと自然音の再生に特化した Android ア
 
 ## 📄 ライセンス
 
-このプロジェクトは [MIT License](LICENSE) の下で公開されています。
+このプロジェクトは [MIT License](../LICENSE) の下で公開されています。
 
 ## 🤝 コントリビューション
 

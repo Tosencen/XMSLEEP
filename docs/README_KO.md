@@ -5,14 +5,14 @@
 
 백색 소음 및 자연 소리 재생을 위한 Android 앱으로, 휴식과 집중, 수면을 도와줍니다.
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-blue.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-green.svg)](https://www.android.com/)
 [![Web](https://img.shields.io/badge/Web-온라인%20재생-black.svg)](https://tosencen.github.io/XMSLEEP/player.html)
 
 [다운로드](#다운로드) • [기능](#기능) • [사용법](#사용법) • [웹 버전](#-웹-버전)
 
-**Language**: [中文](README.md) | [繁體中文](README_ZH_TW.md) | [English](README_EN.md) | 한국어 | [Русский](README_RU.md) | [日本語](README_JA.md)
+**Language**: [中文](../README.md) | [繁體中文](README_ZH_TW.md) | [English](README_EN.md) | 한국어 | [Русский](README_RU.md) | [日本語](README_JA.md)
 
 <a href="https://hellogithub.com/repository/Tosencen/XMSLEEP" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=3cbf370c9f534ea3bf3695b7f9b8bd19&claim_uid=Gxvd2eIyHm54S9p" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </div>
@@ -310,7 +310,7 @@ XMSLEEP은 백색 소음 및 자연 소리 재생에 특화된 Android 앱으로
 
 ## 📄 라이선스
 
-이 프로젝트는 [MIT License](LICENSE)를 따릅니다.
+이 프로젝트는 [MIT License](../LICENSE)를 따릅니다.
 
 ## 🤝 기여
 
