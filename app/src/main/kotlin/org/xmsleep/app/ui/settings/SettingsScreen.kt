@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -245,27 +247,33 @@ fun SettingsScreen(
                 }
             }
         
-        // 可滚动内容区域
-        val scrollState = rememberScrollState()
-        
+        // 可滚动内容区域（LazyColumn：只组合可见条目，显著降低设置页首帧开销）
+        val lazyState = rememberLazyListState()
+
         // 监听滚动状态，触发浮动按钮收缩
-        var previousScrollValue by remember { mutableStateOf(scrollState.value) }
-        LaunchedEffect(scrollState.value) {
-            if (scrollState.value != previousScrollValue) {
-                onScrollDetected()
-                previousScrollValue = scrollState.value
-            }
+        var previousScrollKey by remember {
+            mutableStateOf(lazyState.firstVisibleItemIndex to lazyState.firstVisibleItemScrollOffset)
         }
-        
-        Column(
+        LaunchedEffect(lazyState) {
+            snapshotFlow { lazyState.firstVisibleItemIndex to lazyState.firstVisibleItemScrollOffset }
+                .collect { key ->
+                    if (key != previousScrollKey) {
+                        onScrollDetected()
+                        previousScrollKey = key
+                    }
+                }
+        }
+
+        LazyColumn(
+            state = lazyState,
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 8.dp) // 减少水平padding，与SettingsCategory一致
-                .padding(bottom = 140.dp), // 增加底部 padding 避开底部导航栏
+                .padding(horizontal = 8.dp), // 减少水平padding，与SettingsCategory一致
+            contentPadding = PaddingValues(bottom = 140.dp), // 底部 padding 避开底部导航栏
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         // 外观设置
+        item(key = "appearance") {
         SettingsCategory(
             title = context.getString(R.string.appearance),
             items = listOf(
@@ -317,9 +325,11 @@ fun SettingsScreen(
                 )
             )
         )
-        
-        Spacer(Modifier.height(8.dp))
-        
+        }
+
+        item(key = "gap1") { Spacer(Modifier.height(8.dp)) }
+
+        item(key = "system") {
         // 系统设置
         SettingsCategory(
             title = context.getString(R.string.system),
@@ -417,9 +427,11 @@ fun SettingsScreen(
                 )
             )
         )
+        }
 
-        Spacer(Modifier.height(8.dp))
-        
+        item(key = "gap2") { Spacer(Modifier.height(8.dp)) }
+
+        item(key = "other") {
         // 其他
         SettingsCategory(
             title = context.getString(R.string.other),
@@ -511,7 +523,9 @@ fun SettingsScreen(
                 )
             )
         )
+        }
 
+        item(key = "version") {
         // 底部版本信息和关于
         Column(
             modifier = Modifier
@@ -532,6 +546,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { showAboutDialog = true }
             )
+        }
         }
         }
     }

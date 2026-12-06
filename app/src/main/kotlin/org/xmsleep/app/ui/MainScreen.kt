@@ -8,6 +8,8 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -21,6 +23,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -49,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import dev.chrisbanes.haze.HazeState
@@ -462,6 +466,9 @@ fun MainScreen(
                     ) {
             // 主页面路由（显示 AnimatedContent）
             composable("main") {
+                // 设置页常驻缓存：首次进入后不再销毁，切回时零重建（保留滚动位置与弹窗状态）
+                var settingsVisited by remember { mutableStateOf(false) }
+                if (selectedItem == 3) settingsVisited = true
                 if (simpleMode) {
                     Box(
                         modifier = Modifier
@@ -480,11 +487,120 @@ fun MainScreen(
                     }
                     return@composable
                 }
+                // 主页面容器：① 设置页常驻缓存层 ② 隐藏时输入屏蔽层 ③ 主 tab Crossfade
+                Box(modifier = Modifier.fillMaxSize()) {
+                // ① 设置页常驻层：首次访问后保留实例，切回时零重建（保留滚动位置与弹窗状态）
+                if (settingsVisited) {
+                    val settingsActive = selectedItem == 3
+                    // 与其它 tab 一致的右侧滑入动画
+                    val settingsSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(settingsActive) {
+                        if (settingsActive) {
+                            settingsSlide.snapTo(1f)
+                            settingsSlide.animateTo(
+                                0f,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    }
+                    var settingsWidthPx by remember { mutableIntStateOf(0) }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(if (settingsActive) 3f else 0f)
+                            .alpha(if (settingsActive) 1f else 0f)
+                            .onSizeChanged { settingsWidthPx = it.width }
+                            .graphicsLayer {
+                                // 激活时从右侧滑入；隐藏时无位移（alpha=0 不可见）
+                                translationX =
+                                    if (settingsActive) settingsSlide.value * settingsWidthPx else 0f
+                            }
+                    ) {
+                        SettingsScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            hideAnimation = hideAnimation,
+                            onHideAnimationChange = onHideAnimationChange,
+                            backgroundSelection = backgroundSelection,
+                            onBackgroundSelectionChange = onBackgroundSelectionChange,
+                            paletteColors = paletteColors,
+                            currentColor = selectedColor,
+                            onColorChange = onColorChange,
+                            backgroundOpacity = backgroundOpacity,
+                            backgroundBlurRadius = backgroundBlurRadius,
+                            onBackgroundOpacityChange = onBackgroundOpacityChange,
+                            onBackgroundBlurRadiusChange = onBackgroundBlurRadiusChange,
+                            updateViewModel = updateViewModel,
+                            currentLanguage = currentLanguage,
+                            selectedLanguageCode = selectedLanguageCode,
+                            onLanguageCodeChange = onLanguageCodeChange,
+                            customBackgroundUri = customBackgroundUri,
+                            // remember 固定回调实例：切 tab 时参数全部相等，
+                            // SettingsScreen 整树跳过（否则每次切换都全量重组设置页）
+                            onScrollDetected = remember {
+                                {
+                                    // 滚动时，触发浮动按钮收缩
+                                    shouldCollapseFloatingButton = true
+                                    scope.launch {
+                                        delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
+                                        shouldCollapseFloatingButton = false
+                                    }
+                                }
+                            },
+                            onNavigateToTheme = remember {
+                                { navigator.navigateToTheme() }
+                            },
+                            onNavigateToQuoteHistory = remember {
+                                { navigator.navigateToQuoteHistory() }
+                            },
+                            onNavigateToFlipClock = remember {
+                                { navigator.navigateToFlipClock() }
+                            },
+                            onNavigateToDiary = remember {
+                                { navigator.navigateToDiary() }
+                            },
+                            pinnedSounds = pinnedSounds,
+                            locationPermissionLauncher = locationPermissionLauncher,
+                            onShowDeveloperLetter = remember { { showDeveloperLetter = true } },
+                            onEnterSimpleMode = remember { { simpleMode = true } },
+                            onPickCustomBackground = onPickCustomBackground,
+                            customBackgroundThumbnail = customBackgroundThumbnail,
+                            pendingCustomBgUri = pendingCustomBgUri,
+                            pendingCustomBgThumbnail = pendingCustomBgThumbnail,
+                            pendingCustomBgColor = pendingCustomBgColor,
+                            onCommitCustomBg = onCommitCustomBg,
+                            onCancelCustomBg = onCancelCustomBg,
+                            onCustomColorChange = onCustomColorChange
+                        )
+                    }
+                }
+                // ② 输入屏蔽层：常驻挂载（避免挂/卸触发全量 measure），拦截穿透点击到已隐藏的设置行。
+                //    声明于 Crossfade(zIndex 2f) 之下、设置层(zIndex 0f) 之上：
+                //    主页内容先收到事件（正常点击/滑动不受影响），隐藏的设置行最后收到已被消费的事件（被拦截）。
+                if (settingsVisited) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(1f)
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false).consume()
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        event.changes.forEach { it.consume() }
+                                        if (event.changes.none { it.pressed }) break
+                                    }
+                                }
+                            }
+                    )
+                }
                 // 主页面：直接根据 selectedItem 切换内容（支持左右滑动切换）
                 androidx.compose.animation.Crossfade(
                     targetState = selectedItem,
                     modifier = Modifier
                         .fillMaxSize()
+                        .zIndex(2f)
                         .pointerInput(Unit) {
                             var accumulatedDrag = 0f
                             detectHorizontalDragGestures(
@@ -659,63 +775,12 @@ fun MainScreen(
                             )
                         }
                         3 -> {
-                            SettingsScreen(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(paddingValues),
-                                hideAnimation = hideAnimation,
-                                onHideAnimationChange = onHideAnimationChange,
-                                backgroundSelection = backgroundSelection,
-                                onBackgroundSelectionChange = onBackgroundSelectionChange,
-                                paletteColors = paletteColors,
-                                currentColor = selectedColor,
-                                onColorChange = onColorChange,
-                                backgroundOpacity = backgroundOpacity,
-                                backgroundBlurRadius = backgroundBlurRadius,
-                                onBackgroundOpacityChange = onBackgroundOpacityChange,
-                                onBackgroundBlurRadiusChange = onBackgroundBlurRadiusChange,
-                                updateViewModel = updateViewModel,
-                                currentLanguage = currentLanguage,
-                                selectedLanguageCode = selectedLanguageCode,
-                                onLanguageCodeChange = onLanguageCodeChange,
-                                customBackgroundUri = customBackgroundUri,
-                                onScrollDetected = {
-                                    // 滚动时，触发浮动按钮收缩
-                                    shouldCollapseFloatingButton = true
-                                    scope.launch {
-                                        delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
-                                        shouldCollapseFloatingButton = false
-                                    }
-                                },
-                                onNavigateToTheme = { 
-                                    navigator.navigateToTheme()
-                                },
-                                onNavigateToQuoteHistory = {
-                                    navigator.navigateToQuoteHistory()
-                                },
-                                onNavigateToFlipClock = {
-                                    navigator.navigateToFlipClock()
-                                },
-                                onNavigateToDiary = {
-                                    navigator.navigateToDiary()
-                                },
-                                pinnedSounds = pinnedSounds,
-                                locationPermissionLauncher = locationPermissionLauncher,
-                                onShowDeveloperLetter = { showDeveloperLetter = true },
-                                onEnterSimpleMode = { simpleMode = true },
-                                onPickCustomBackground = onPickCustomBackground,
-                                customBackgroundThumbnail = customBackgroundThumbnail,
-                                pendingCustomBgUri = pendingCustomBgUri,
-                                pendingCustomBgThumbnail = pendingCustomBgThumbnail,
-                                pendingCustomBgColor = pendingCustomBgColor,
-                                onCommitCustomBg = onCommitCustomBg,
-                                onCancelCustomBg = onCancelCustomBg,
-                                onCustomColorChange = onCustomColorChange
-                            )
+                            // 设置页已常驻缓存，改由 Crossfade 外层的缓存层渲染
                         }
                         else -> { /* 不应该到达这里 */ }
                     }
                     }
+                }
                 }
             }
             
