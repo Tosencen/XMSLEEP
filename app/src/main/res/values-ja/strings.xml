@@ -789,4 +789,47 @@
     <string name="radio_online_count">%1$d 人</string>
     <string name="share_app_desc">ホワイトノイズ睡眠アプリ</string>
     <string name="share_text">XMSLEEP - ホワイトノイズ睡眠アプリ</string>
+
+    <!-- 星空 · 取り込んだオーディオ -->
+    <string name="imported_category">ローカル</string>
+    <string name="imported_empty_title">オーディオを追加</string>
+    <string name="imported_empty_desc">オーディオは端末にのみ保存され、アップロードされません</string>
+    <string name="imported_choose_files">オーディオファイルを選択</string>
+    <string name="imported_add_card">追加</string>
+    <string name="imported_guide_banner">自分のオーディオを星空に取り込めます</string>
+    <string name="imported_guide_dismiss">わかりました</string>
+    <string name="imported_limit_reached">オーディオは50件までです。先に一部を削除してください</string>
+    <string name="imported_count_limit">取り込めるオーディオは最大50件です</string>
+    <string name="imported_file_too_large">ファイルが200MBを超えているため取り込めません</string>
+    <string name="imported_insufficient_space">ストレージの空き容量不足で取り込めません</string>
+    <string name="imported_unsupported_format">対応していないオーディオ形式です</string>
+    <string name="imported_unreadable">このオーディオファイルを読み取れません</string>
+    <string name="imported_copy_failed">取り込みに失敗しました</string>
+    <string name="imported_importing">取り込み中…</string>
+    <string name="imported_import_summary">取り込み完了：成功 %1$d 件、失敗 %2$d 件</string>
+    <string name="imported_dialog_title_new">オーディオの取り込み</string>
+    <string name="imported_dialog_title_edit">オーディオの編集</string>
+    <string name="imported_name_label">表示名</string>
+    <string name="imported_name_hint">名前変更（アプリ内でのみ表示）</string>
+    <string name="imported_icon_label">アイコンを選択</string>
+    <string name="imported_preview">試聴</string>
+    <string name="imported_stop_preview">試聴を停止</string>
+    <string name="imported_confirm">OK</string>
+    <string name="imported_cancel">キャンセル</string>
+    <string name="imported_use_default_all">すべてデフォルトを使用</string>
+    <string name="imported_menu_edit">編集</string>
+    <string name="imported_menu_pin">上部に固定</string>
+    <string name="imported_menu_unpin">固定を解除</string>
+    <string name="imported_menu_delete">削除</string>
+    <string name="imported_delete_title">オーディオの削除</string>
+    <string name="imported_delete_message">「%1$s」を星空から削除します。端末内の元のファイルは削除されません。</string>
+    <string name="imported_delete_confirm">削除</string>
+    <string name="imported_storage_title">マイオーディオ</string>
+    <string name="imported_storage_summary">取り込み済み %1$d/%2$d 件 · 使用量 %3$s</string>
+    <string name="imported_storage_clear">マイオーディオをすべて削除</string>
+    <string name="imported_storage_clear_confirm">取り込んだオーディオをすべて削除します。端末内の元のファイルは削除されません。</string>
+    <string name="imported_uninstall_notice">アプリをアンインストールすると取り込んだオーディオも削除されます</string>
+    <string name="imported_file_missing">オーディオファイルが見つかりません</string>
+    <string name="imported_import_cancelled">インポートをキャンセルしました</string>
+    <string name="imported_pin_limit">固定できるのは最大 10 件です</string>
 </resources>

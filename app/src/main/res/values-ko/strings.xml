@@ -786,4 +786,47 @@
     <string name="radio_online_count">%1$d명</string>
     <string name="share_app_desc">백색소음 수면 앱</string>
     <string name="share_text">XMSLEEP - 백색소음 수면 앱</string>
+
+    <!-- 별하늘 · 가져온 오디오 -->
+    <string name="imported_category">로컬</string>
+    <string name="imported_empty_title">오디오 추가</string>
+    <string name="imported_empty_desc">오디오는 기기에만 저장되며 업로드되지 않습니다</string>
+    <string name="imported_choose_files">오디오 파일 선택</string>
+    <string name="imported_add_card">추가</string>
+    <string name="imported_guide_banner">내 오디오를 별하늘에 가져올 수 있습니다</string>
+    <string name="imported_guide_dismiss">알겠어요</string>
+    <string name="imported_limit_reached">오디오 50개 한도에 도달했습니다. 일부를 먼저 삭제해 주세요</string>
+    <string name="imported_count_limit">오디오는 최대 50개까지 가져올 수 있습니다</string>
+    <string name="imported_file_too_large">파일이 200MB를 초과하여 가져올 수 없습니다</string>
+    <string name="imported_insufficient_space">저장 공간이 부족하여 가져올 수 없습니다</string>
+    <string name="imported_unsupported_format">지원하지 않는 오디오 형식입니다</string>
+    <string name="imported_unreadable">이 오디오 파일을 읽을 수 없습니다</string>
+    <string name="imported_copy_failed">가져오기 실패</string>
+    <string name="imported_importing">가져오는 중…</string>
+    <string name="imported_import_summary">가져오기 완료: 성공 %1$d개, 실패 %2$d개</string>
+    <string name="imported_dialog_title_new">오디오 가져오기</string>
+    <string name="imported_dialog_title_edit">오디오 편집</string>
+    <string name="imported_name_label">표시 이름</string>
+    <string name="imported_name_hint">이름 변경(앱에서만 표시)</string>
+    <string name="imported_icon_label">아이콘 선택</string>
+    <string name="imported_preview">미리 듣기</string>
+    <string name="imported_stop_preview">미리 듣기 중지</string>
+    <string name="imported_confirm">확인</string>
+    <string name="imported_cancel">취소</string>
+    <string name="imported_use_default_all">모두 기본값 사용</string>
+    <string name="imported_menu_edit">편집</string>
+    <string name="imported_menu_pin">맨 위로 고정</string>
+    <string name="imported_menu_unpin">고정 해제</string>
+    <string name="imported_menu_delete">삭제</string>
+    <string name="imported_delete_title">오디오 삭제</string>
+    <string name="imported_delete_message">별하늘에서 \"%1$s\" 오디오를 삭제합니다. 휴대폰의 원본 파일은 삭제되지 않습니다.</string>
+    <string name="imported_delete_confirm">삭제</string>
+    <string name="imported_storage_title">내 오디오</string>
+    <string name="imported_storage_summary">%1$d/%2$d개 가져옴 · %3$s 사용</string>
+    <string name="imported_storage_clear">내 오디오 모두 삭제</string>
+    <string name="imported_storage_clear_confirm">가져온 오디오가 모두 삭제됩니다. 휴대폰의 원본 파일은 삭제되지 않습니다.</string>
+    <string name="imported_uninstall_notice">앱을 삭제하면 가져온 오디오도 삭제됩니다</string>
+    <string name="imported_file_missing">오디오 파일을 찾을 수 없습니다</string>
+    <string name="imported_import_cancelled">가져오기를 취소했습니다</string>
+    <string name="imported_pin_limit">최대 10개까지 고정할 수 있습니다</string>
 </resources>

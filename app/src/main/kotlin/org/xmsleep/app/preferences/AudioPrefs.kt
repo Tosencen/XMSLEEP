@@ -202,4 +202,56 @@ object AudioPrefs {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getFloat("${Constants.PrefsKeys.VOLUME_PREFIX}audio_$audioId", default)
     }
+
+    // === 导入音频（繁星「本地」分类） ===
+
+    fun saveImportedAudios(context: Context, json: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(Constants.PrefsKeys.IMPORTED_AUDIO_LIST, json).apply()
+    }
+
+    fun getImportedAudios(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(Constants.PrefsKeys.IMPORTED_AUDIO_LIST, "") ?: ""
+    }
+
+    fun saveImportedPinned(context: Context, ids: Set<String>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(Constants.PrefsKeys.IMPORTED_PINNED, ids).apply()
+    }
+
+    fun getImportedPinned(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getStringSet(Constants.PrefsKeys.IMPORTED_PINNED, emptySet()) ?: emptySet()
+    }
+
+    fun saveImportedGuideDismissed(context: Context, dismissed: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(Constants.PrefsKeys.IMPORTED_GUIDE_DISMISSED, dismissed).apply()
+    }
+
+    fun getImportedGuideDismissed(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(Constants.PrefsKeys.IMPORTED_GUIDE_DISMISSED, false)
+    }
+
+    fun saveRecentImportedSounds(context: Context, ids: List<String>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(Constants.PrefsKeys.RECENT_IMPORTED_SOUNDS, ids.toSet()).apply()
+    }
+
+    fun getRecentImportedSounds(context: Context): List<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return (prefs.getStringSet(Constants.PrefsKeys.RECENT_IMPORTED_SOUNDS, emptySet()) ?: emptySet()).toList()
+    }
+
+    fun saveImportedSoundVolume(context: Context, audioId: String, volume: Float) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat("${Constants.PrefsKeys.VOLUME_PREFIX}imported_$audioId", volume).apply()
+    }
+
+    fun getImportedSoundVolume(context: Context, audioId: String, default: Float = 0.5f): Float {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getFloat("${Constants.PrefsKeys.VOLUME_PREFIX}imported_$audioId", default)
+    }
 }

@@ -10,5 +10,6 @@ class XMSleepApplication : Application() {
         org.xmsleep.app.weather.WeatherSoundMapper.initialize(this)
         org.xmsleep.app.diary.ListeningDiaryManager.init(this)
         org.xmsleep.app.preferences.PreferencesManager.initialize(this)
+        org.xmsleep.app.audio.ImportedAudioManager.initialize(this)
     }
 }

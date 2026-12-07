@@ -60,6 +60,14 @@ class RemoteSoundPlayer private constructor() {
     // 网络音频的音量设置
     private val remoteVolumeSettings = ConcurrentHashMap<String, Float>()
 
+    /** 音频焦点丢失时的 duck 系数（与试听 duck 相互独立，避免互相覆盖） */
+    @Volatile
+    private var focusScale = 1f
+
+    /** 试听导入音频时的 duck 系数 */
+    @Volatile
+    private var previewScale = 1f
+
     // 记录哪些远程音频的音量已经从 SharedPreferences 加载过
     private val remoteVolumeLoaded = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
@@ -117,7 +125,7 @@ class RemoteSoundPlayer private constructor() {
                         if (isInQueue && player != null) {
                             if (player.playWhenReady) {
                                 updatePlayingState(soundId, true)
-                                player.volume = remoteVolumeSettings[soundId] ?: DEFAULT_VOLUME
+                                player.volume = effectiveVolume(soundId)
                             } else {
                                 updatePlayingState(soundId, false)
                             }
@@ -245,7 +253,7 @@ class RemoteSoundPlayer private constructor() {
 
             player.setMediaSource(mediaSource)
             player.repeatMode = Player.REPEAT_MODE_ONE
-            player.volume = remoteVolumeSettings[soundId] ?: DEFAULT_VOLUME
+            player.volume = effectiveVolume(soundId)
 
             player.prepare()
             player.playWhenReady = true
@@ -358,10 +366,42 @@ class RemoteSoundPlayer private constructor() {
     fun setRemoteVolume(soundId: String, volume: Float) {
         val coercedVolume = volume.coerceIn(0f, 1f)
         remoteVolumeSettings[soundId] = coercedVolume
-        remotePlayers[soundId]?.volume = coercedVolume
+        runCatching { remotePlayers[soundId]?.volume = effectiveVolume(soundId) }
 
         applicationContext?.let { context ->
             PreferencesManager.saveRemoteSoundVolume(context, soundId, coercedVolume)
+        }
+    }
+
+    /** 临时压低所有远程声音（试听、音频焦点 duck），不写入偏好设置 */
+    /** 音频焦点 duck：只改焦点系数，不影响试听 duck */
+    fun setFocusVolumeScale(scale: Float) {
+        focusScale = scale.coerceIn(0f, 1f)
+        applyVolumes()
+    }
+
+    fun restoreFocusVolume() {
+        focusScale = 1f
+        applyVolumes()
+    }
+
+    /** 试听 duck：只改试听系数，不影响音频焦点 duck */
+    fun setPreviewVolumeScale(scale: Float) {
+        previewScale = scale.coerceIn(0f, 1f)
+        applyVolumes()
+    }
+
+    fun restorePreviewVolume() {
+        previewScale = 1f
+        applyVolumes()
+    }
+
+    private fun effectiveVolume(soundId: String): Float =
+        ((remoteVolumeSettings[soundId] ?: DEFAULT_VOLUME) * focusScale * previewScale).coerceIn(0f, 1f)
+
+    private fun applyVolumes() {
+        remotePlayers.forEach { (soundId, player) ->
+            runCatching { player?.volume = effectiveVolume(soundId) }
         }
     }
 

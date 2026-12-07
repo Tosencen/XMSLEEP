@@ -60,6 +60,7 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import org.xmsleep.app.ui.components.LocalFrostedHazeState
+import org.xmsleep.app.ui.components.BlurCapability
 import org.xmsleep.app.ui.components.AnimatedBottomNav
 import org.xmsleep.app.ui.components.AnimatedNavItem
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -119,7 +120,10 @@ fun MainScreen(
     pendingCustomBgColor: Color? = null,
     onCommitCustomBg: () -> Unit = {},
     onCancelCustomBg: () -> Unit = {},
-    onCustomColorChange: (Color) -> Unit = {}
+    onCustomColorChange: (Color) -> Unit = {},
+    importAudioLauncher: androidx.activity.compose.ManagedActivityResultLauncher<Array<String>, List<android.net.Uri>>? = null,
+    pendingImportUris: List<android.net.Uri> = emptyList(),
+    onPendingImportUrisConsumed: () -> Unit = {}
 ) {
     // 使用Navigator接口来管理导航
     val navigator = rememberXMSleepNavigator()
@@ -492,8 +496,12 @@ fun MainScreen(
                 // ① 设置页常驻层：首次访问后保留实例，切回时零重建（保留滚动位置与弹窗状态）
                 if (settingsVisited) {
                     val settingsActive = selectedItem == 3
-                    // 与其它 tab 一致的右侧滑入动画
-                    val settingsSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+                    // 每次激活都在首帧绘制前就位于屏外：remember(settingsActive) 让 slide 激活瞬间
+                    // 必为 1f（否则上次动画残留的 0f / 首次进入 width=0 会让设置页先在最终位置
+                    // 闪现一次、被拽回屏外后再滑入——即"出现两次"）
+                    val settingsSlide = remember(settingsActive) {
+                        androidx.compose.animation.core.Animatable(1f)
+                    }
                     LaunchedEffect(settingsActive) {
                         if (settingsActive) {
                             settingsSlide.snapTo(1f)
@@ -503,17 +511,16 @@ fun MainScreen(
                             )
                         }
                     }
-                    var settingsWidthPx by remember { mutableIntStateOf(0) }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .zIndex(if (settingsActive) 3f else 0f)
                             .alpha(if (settingsActive) 1f else 0f)
-                            .onSizeChanged { settingsWidthPx = it.width }
                             .graphicsLayer {
-                                // 激活时从右侧滑入；隐藏时无位移（alpha=0 不可见）
+                                // 用 layer 自身 size：布局后首帧即可取到宽度，
+                                // 不依赖 onSizeChanged 状态回写（回写晚于首帧绘制）
                                 translationX =
-                                    if (settingsActive) settingsSlide.value * settingsWidthPx else 0f
+                                    if (settingsActive) settingsSlide.value * size.width else 0f
                             }
                     ) {
                         SettingsScreen(
@@ -749,7 +756,10 @@ fun MainScreen(
                                         // 没有权限，显示对话框
                                         showPermissionDialog = true
                                     }
-                                }
+                                },
+                                importAudioLauncher = importAudioLauncher,
+                                pendingImportUris = pendingImportUris,
+                                onPendingImportUrisConsumed = onPendingImportUrisConsumed
                             )
                         }
                         5 -> {
@@ -889,31 +899,59 @@ fun MainScreen(
                 enter = androidx.compose.animation.fadeIn(animationSpec = tween(0)),
                 exit = androidx.compose.animation.fadeOut(animationSpec = tween(0))
             ) {
+                // 磨砂背景只在 Android 12+ 且非风险机型上真实可用。
+                // 不可用时不做「实心色的浮动胶囊」，而是切换成贴底贯通的常规导航栏，
+                // 让两种形态各自成立，用户不会觉得效果坏了。
+                val navBlurEnabled = BlurCapability.isSupported
+                val navBarShape = if (navBlurEnabled) {
+                    androidx.compose.foundation.shape.RoundedCornerShape(40.dp)
+                } else {
+                    androidx.compose.foundation.shape.RoundedCornerShape(
+                        topStart = 28.dp,
+                        topEnd = 28.dp
+                    )
+                }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 22.dp)
-                        .padding(bottom = 32.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(40.dp))
-                        .hazeChild(
-                            state = hazeState
-                        ) {
-                            blurRadius = 10.dp
-                            noiseFactor = 0.16f
-                            backgroundColor = navBarBackgroundColor
-                        },
-                    color = Color.Transparent,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(40.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = 0.5.dp,
-                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        .then(
+                            if (navBlurEnabled) {
+                                Modifier
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .padding(horizontal = 22.dp)
+                                    .padding(bottom = 32.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(40.dp))
+                                    .hazeChild(
+                                        state = hazeState
+                                    ) {
+                                        blurRadius = 10.dp
+                                        noiseFactor = 0.16f
+                                        backgroundColor = navBarBackgroundColor
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    color = if (navBlurEnabled) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    shape = navBarShape,
+                    border = if (navBlurEnabled) {
+                        androidx.compose.foundation.BorderStroke(
+                            width = 0.5.dp,
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                )
                             )
                         )
-                    )
+                    } else {
+                        null
+                    },
+                    shadowElevation = if (navBlurEnabled) 0.dp else 10.dp,
                 ) {
                     AnimatedBottomNav(
                         items = buildList {
@@ -957,6 +995,14 @@ fun MainScreen(
                         onItemSelected = { selectedItem = it },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (navBlurEnabled) {
+                                    Modifier
+                                } else {
+                                    // 贴底形态：导航栏本体延伸到屏幕底部，内容避开系统导航条
+                                    Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                                }
+                            )
                             .height(80.dp),
                         selectedColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         unselectedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),

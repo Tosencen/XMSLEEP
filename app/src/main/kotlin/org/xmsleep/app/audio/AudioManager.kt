@@ -37,6 +37,7 @@ class AudioManager private constructor() {
     companion object {
         private const val TAG = "AudioManager"
         private const val DEFAULT_VOLUME = 0.5f
+        private const val DUCK_SCALE = 0.1f
         const val MAX_CONCURRENT_SOUNDS = 10 // 最多同时播放10个音频
 
         @Volatile
@@ -74,6 +75,7 @@ class AudioManager private constructor() {
     private val audioFocusManager = AudioFocusManager()
     private val localSoundPlayer = LocalSoundPlayer.getInstance()
     private val remoteSoundPlayer = RemoteSoundPlayer.getInstance()
+    private val importedSoundPlayer = ImportedSoundPlayer.getInstance()
     private val musicServiceManager = MusicServiceManager.getInstance()
 
     // 播放顺序队列，用于限制最多同时播放的声音数量
@@ -138,15 +140,24 @@ class AudioManager private constructor() {
         notifyServicePlayingStateChanged()
     }
 
-    // 响应式状态：是否有任何声音正在播放（本地+远程+电台+本地音频文件）
+    // 响应式状态：是否有任何声音正在播放（本地+远程+导入+电台+冥想+本地音频文件）
     val hasAnyPlayingSounds: StateFlow<Boolean> = combine(
-        localSoundPlayer.hasAnyPlaying,
-        remoteSoundPlayer.hasAnyPlaying,
-        _radioPlaying,
-        org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().isPlaying,
-        org.xmsleep.app.audio.LocalAudioPlayer.getInstance().playingAudioIds
-    ) { localPlaying, remotePlaying, radioPlaying, meditationPlaying, localAudioPlaying ->
-        localPlaying || remotePlaying || radioPlaying || meditationPlaying || localAudioPlaying.isNotEmpty()
+        listOf<kotlinx.coroutines.flow.Flow<Any?>>(
+            localSoundPlayer.hasAnyPlaying,
+            remoteSoundPlayer.hasAnyPlaying,
+            importedSoundPlayer.hasAnyPlaying,
+            _radioPlaying,
+            org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().isPlaying,
+            org.xmsleep.app.audio.LocalAudioPlayer.getInstance().playingAudioIds
+        )
+    ) { values ->
+        values.any { value ->
+            when (value) {
+                is Boolean -> value
+                is Collection<*> -> value.isNotEmpty()
+                else -> false
+            }
+        }
     }.stateIn(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         started = kotlinx.coroutines.flow.SharingStarted.Eagerly,
@@ -216,18 +227,13 @@ class AudioManager private constructor() {
         }
 
         override fun onAudioFocusLostCanDuck() {
-            // 降低音量
-            localSoundPlayer.getPlayingSounds().forEach { sound ->
-                localSoundPlayer.setVolume(sound, 0.1f)
-            }
+            // 降低音量（覆盖本地内置、远程、导入三条通道，不写入偏好设置）
+            duckAllPlayers(DUCK_SCALE)
         }
 
         override fun onAudioFocusGained() {
             // 恢复音量
-            localSoundPlayer.getPlayingSounds().forEach { sound ->
-                val originalVolume = localSoundPlayer.getVolume(sound)
-                localSoundPlayer.setVolume(sound, originalVolume)
-            }
+            restoreAllPlayerVolumes()
             musicServiceManager.onAudioFocusGained()
         }
     }
@@ -262,6 +268,21 @@ class AudioManager private constructor() {
         }
     }
 
+    // 导入音频播放器回调
+    private val importedPlayerCallback = object : ImportedSoundPlayer.Callback {
+        override fun onImportedSoundPlaybackStateChanged(audioId: String, isPlaying: Boolean) {
+            if (isPlaying) {
+                playingQueue.offer(PlayingItem.ImportedSound(audioId))
+            } else {
+                playingQueue.remove(PlayingItem.ImportedSound(audioId))
+                if (playingQueue.isEmpty()) {
+                    onListeningStopped()
+                }
+            }
+            notifyServicePlayingStateChanged()
+        }
+    }
+
     // 音乐服务管理器回调
     private val musicServiceCallback = object : MusicServiceManager.Callback {
         override fun onPlayRecentSoundsRequested() {
@@ -273,6 +294,13 @@ class AudioManager private constructor() {
         audioFocusManager.setCallback(audioFocusCallback)
         localSoundPlayer.setCallback(localPlayerCallback)
         remoteSoundPlayer.setCallback(remotePlayerCallback)
+        importedSoundPlayer.setCallback(importedPlayerCallback)
+        // 导入音频被删除/清空时释放对应播放器，避免删除后仍在播放、通知栏残留
+        ImportedAudioManager.setDeletionListener { ids ->
+            ids.forEach { importedSoundPlayer.releaseImportedPlayer(it) }
+            saveRecentPlayingSounds()
+            notifyServicePlayingStateChanged()
+        }
         musicServiceManager.setCallback(musicServiceCallback)
     }
 
@@ -330,6 +358,10 @@ class AudioManager private constructor() {
                     remoteSoundPlayer.pauseRemoteSound(oldestItem.soundId)
                     Logger.d(TAG, "已达到最大播放数量，停止最早播放的远程声音: ${oldestItem.soundId}")
                 }
+                is PlayingItem.ImportedSound -> {
+                    importedSoundPlayer.pauseImportedSound(oldestItem.audioId)
+                    Logger.d(TAG, "已达到最大播放数量，暂停最早播放的导入音频: ${oldestItem.audioId}")
+                }
             }
         }
 
@@ -363,6 +395,7 @@ class AudioManager private constructor() {
 
             localSoundPlayer.pauseAllSounds()
             remoteSoundPlayer.pauseAllRemoteSounds()
+            importedSoundPlayer.pauseAllImportedSounds()
 
             playingQueue.clear()
             onListeningStopped()
@@ -384,6 +417,7 @@ class AudioManager private constructor() {
 
             localSoundPlayer.pauseAllSounds()
             remoteSoundPlayer.pauseAllRemoteSounds()
+            importedSoundPlayer.pauseAllImportedSounds()
             onStopRadioRequested?.invoke()
 
             playingQueue.clear()
@@ -408,6 +442,7 @@ class AudioManager private constructor() {
             try {
                 localSoundPlayer.fadeOutAndStopAll(durationMs)
                 remoteSoundPlayer.fadeOutAndPauseAll(durationMs)
+                importedSoundPlayer.fadeOutAndPauseAll(durationMs)
                 org.xmsleep.app.audio.LocalAudioPlayer.getInstance().fadeOutAndStopAll(durationMs)
                 // 等待所有淡出协程完成（每个内部都延时 durationMs）
                 delay(durationMs + 2_000L)
@@ -430,6 +465,7 @@ class AudioManager private constructor() {
 
             localSoundPlayer.stopAllSounds()
             remoteSoundPlayer.pauseAllRemoteSounds()
+            importedSoundPlayer.stopAllImportedSounds()
             onStopRadioRequested?.invoke()
             // 停止冥想播放
             org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().stop()
@@ -481,6 +517,7 @@ class AudioManager private constructor() {
 
             localSoundPlayer.releaseAllPlayers()
             remoteSoundPlayer.releaseAllRemotePlayers()
+            importedSoundPlayer.releaseAllImportedPlayers()
 
             unregisterAudioBecomingNoisyReceiver()
             // 原写法 `abandonAudioFocus(applicationContext ?: return)`：context 为 null 时会直接 return，
@@ -515,7 +552,11 @@ class AudioManager private constructor() {
      * 保存当前正在播放的声音列表
      */
     fun saveRecentPlayingSounds() {
-        musicServiceManager.saveRecentPlayingSounds(localSoundPlayer, remoteSoundPlayer)
+        musicServiceManager.saveRecentPlayingSounds(
+            localSoundPlayer,
+            remoteSoundPlayer,
+            importedSoundPlayer
+        )
     }
 
     /**
@@ -543,7 +584,12 @@ class AudioManager private constructor() {
      * 检查是否有任何声音正在播放
      */
     fun hasAnyPlayingSounds(): Boolean {
-        return localSoundPlayer.hasAnyPlayingSounds() || remoteSoundPlayer.hasAnyPlayingSounds() || _radioPlaying.value || org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().isPlaying.value || org.xmsleep.app.audio.LocalAudioPlayer.getInstance().playingAudioIds.value.isNotEmpty()
+        return localSoundPlayer.hasAnyPlayingSounds() ||
+            remoteSoundPlayer.hasAnyPlayingSounds() ||
+            importedSoundPlayer.hasAnyPlayingSounds() ||
+            _radioPlaying.value ||
+            org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().isPlaying.value ||
+            org.xmsleep.app.audio.LocalAudioPlayer.getInstance().playingAudioIds.value.isNotEmpty()
     }
 
     /**
@@ -582,7 +628,8 @@ class AudioManager private constructor() {
         val radioCount = if (_radioPlaying.value) 1 else 0
         val meditationCount = if (meditationPlaying) 1 else 0
         val localAudioCount = localAudioIds.size
-        val totalCount = localCount + remoteCount + radioCount + meditationCount + localAudioCount
+        val importedCount = importedSoundPlayer.getPlayingImportedSoundIds().size
+        val totalCount = localCount + remoteCount + radioCount + meditationCount + localAudioCount + importedCount
         val descriptions = getActiveSoundDescriptions()
         val allDescriptions = buildList {
             addAll(descriptions)
@@ -593,6 +640,7 @@ class AudioManager private constructor() {
                 add(meditation.currentTitle.value ?: localizedString(R.string.meditation))
             }
             addAll(localAudioPlayer.getPlayingAudioTitles())
+            addAll(importedSoundPlayer.getPlayingTitles())
         }
 
         musicServiceManager.notifyServicePlayingStateChanged(isPlaying, totalCount, allDescriptions)
@@ -709,11 +757,110 @@ class AudioManager private constructor() {
     // endregion
     // =========================================================================
 
+    // =========================================================================
+    // region 导入音频（繁星「本地」分类）
+    // =========================================================================
+
+    /** 导入音频播放状态（用于 UI 观察） */
+    val importedPlayingStates: StateFlow<Map<String, Boolean>>
+        get() = importedSoundPlayer.playingStates
+
+    /**
+     * 播放导入音频（可与官方本地/远程声音叠加混音）
+     */
+    @UnstableApi
+    fun playImportedSound(context: Context, audio: org.xmsleep.app.audio.model.ImportedAudio) {
+        stopRadio()
+        // 互斥：停止设备本地音频与冥想（与官方声音播放保持一致）
+        try {
+            org.xmsleep.app.audio.LocalAudioPlayer.getInstance().stopAllAudios()
+        } catch (e: Exception) {
+            Logger.e(TAG, "停止本地音频失败", e)
+        }
+        org.xmsleep.app.meditation.MeditationPlayerManager.getInstance().stop()
+        musicServiceManager.setPausedState(false)
+        initializeIfNeeded(context)
+
+        if (!audioFocusManager.hasAudioFocus() && !audioFocusManager.requestAudioFocus(context)) {
+            Logger.w(TAG, "无法获取音频焦点，取消播放")
+            return
+        }
+
+        val file = ImportedAudioManager.getFile(context, audio)
+        if (!file.exists()) {
+            Logger.w(TAG, "导入音频文件不存在: ${audio.id}")
+            return
+        }
+
+        onListeningStarted()
+        AnalyticsLogger.logSoundPlay("imported:${audio.id}")
+
+        importedSoundPlayer.playImportedSound(context, audio, file, MAX_CONCURRENT_SOUNDS)
+    }
+
+    fun pauseImportedSound(audioId: String) {
+        importedSoundPlayer.pauseImportedSound(audioId)
+        saveRecentPlayingSounds()
+    }
+
+    fun isPlayingImportedSound(audioId: String): Boolean =
+        importedSoundPlayer.isPlayingImportedSound(audioId)
+
+    fun setImportedVolume(audioId: String, volume: Float) {
+        importedSoundPlayer.setImportedVolume(audioId, volume)
+    }
+
+    fun getImportedVolume(audioId: String): Float = importedSoundPlayer.getImportedVolume(audioId)
+
+    fun getPlayingImportedSoundIds(): List<String> = importedSoundPlayer.getPlayingImportedSoundIds()
+
+    fun releaseImportedPlayer(audioId: String) {
+        importedSoundPlayer.releaseImportedPlayer(audioId)
+    }
+
+    /** 用户改名后同步通知栏标题 */
+    fun updateImportedTitle(audioId: String, title: String) {
+        importedSoundPlayer.updateTitle(audioId, title)
+    }
+
+    /** 试听期间临时压低主混音（不写入偏好设置，与音频焦点 duck 相互独立） */
+    fun duckForPreview() {
+        localSoundPlayer.setPreviewVolumeScale(DUCK_SCALE)
+        remoteSoundPlayer.setPreviewVolumeScale(DUCK_SCALE)
+        importedSoundPlayer.setPreviewVolumeScale(DUCK_SCALE)
+    }
+
+    /** 试听结束恢复主混音音量（不影响仍在生效的音频焦点 duck） */
+    fun restoreAfterPreview() {
+        localSoundPlayer.restorePreviewVolume()
+        remoteSoundPlayer.restorePreviewVolume()
+        importedSoundPlayer.restorePreviewVolume()
+    }
+
+    /** 音频焦点丢失时 duck（不写入偏好设置，与试听 duck 相互独立） */
+    private fun duckAllPlayers(scale: Float) {
+        localSoundPlayer.setFocusVolumeScale(scale)
+        remoteSoundPlayer.setFocusVolumeScale(scale)
+        importedSoundPlayer.setFocusVolumeScale(scale)
+    }
+
+    /** 音频焦点恢复时只恢复焦点 duck，不影响试听 duck */
+    private fun restoreAllPlayerVolumes() {
+        localSoundPlayer.restoreFocusVolume()
+        remoteSoundPlayer.restoreFocusVolume()
+        importedSoundPlayer.restoreFocusVolume()
+    }
+
+    // =========================================================================
+    // endregion
+    // =========================================================================
+
     private fun initializeIfNeeded(context: Context) {
         if (applicationContext == null) {
             applicationContext = context.applicationContext
             localSoundPlayer.setApplicationContext(context)
             remoteSoundPlayer.setApplicationContext(context)
+            importedSoundPlayer.setApplicationContext(context)
             musicServiceManager.setApplicationContext(context)
 
             registerAudioBecomingNoisyReceiver(context)

@@ -83,6 +83,14 @@ class LocalSoundPlayer private constructor() {
     // 各声音的音量设置
     private val volumeSettings = mutableMapOf<AudioManager.Sound, Float>()
 
+    /** 音频焦点丢失时的 duck 系数（与试听 duck 相互独立，避免互相覆盖） */
+    @Volatile
+    private var focusScale = 1f
+
+    /** 试听导入音频时的 duck 系数 */
+    @Volatile
+    private var previewScale = 1f
+
     // 记录哪些音量已经从 SharedPreferences 加载过
     private val volumeLoaded = mutableSetOf<AudioManager.Sound>()
 
@@ -334,7 +342,7 @@ class LocalSoundPlayer private constructor() {
         }
 
         try {
-            player.volume = volumeSettings[sound] ?: DEFAULT_VOLUME
+            player.volume = effectiveVolume(sound)
             player.repeatMode = Player.REPEAT_MODE_ONE
 
             if (player.playbackState != Player.STATE_IDLE) {
@@ -511,10 +519,42 @@ class LocalSoundPlayer private constructor() {
     fun setVolume(sound: AudioManager.Sound, volume: Float) {
         val coercedVolume = volume.coerceIn(0f, 1f)
         volumeSettings[sound] = coercedVolume
-        players[sound]?.volume = coercedVolume
+        players[sound]?.volume = effectiveVolume(sound)
 
         applicationContext?.let { context ->
             PreferencesManager.saveLocalSoundVolume(context, sound.name, coercedVolume)
+        }
+    }
+
+    /** 临时压低所有本地声音（试听、音频焦点 duck），不写入偏好设置 */
+    /** 音频焦点 duck：只改焦点系数，不影响试听 duck */
+    fun setFocusVolumeScale(scale: Float) {
+        focusScale = scale.coerceIn(0f, 1f)
+        applyVolumes()
+    }
+
+    fun restoreFocusVolume() {
+        focusScale = 1f
+        applyVolumes()
+    }
+
+    /** 试听 duck：只改试听系数，不影响音频焦点 duck */
+    fun setPreviewVolumeScale(scale: Float) {
+        previewScale = scale.coerceIn(0f, 1f)
+        applyVolumes()
+    }
+
+    fun restorePreviewVolume() {
+        previewScale = 1f
+        applyVolumes()
+    }
+
+    private fun effectiveVolume(sound: AudioManager.Sound): Float =
+        ((volumeSettings[sound] ?: DEFAULT_VOLUME) * focusScale * previewScale).coerceIn(0f, 1f)
+
+    private fun applyVolumes() {
+        players.forEach { (sound, player) ->
+            runCatching { player?.volume = effectiveVolume(sound) }
         }
     }
 

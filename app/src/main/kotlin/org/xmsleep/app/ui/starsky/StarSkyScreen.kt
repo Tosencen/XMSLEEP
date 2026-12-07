@@ -1,6 +1,7 @@
 package org.xmsleep.app.ui.starsky
 
 import android.content.Context
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -56,7 +57,10 @@ fun StarSkyScreen(
     modifier: Modifier = Modifier,
     activePreset: Int = 1,
     onScrollDetected: () -> Unit = {},
-    onNavigateToLocalAudio: () -> Unit = {}
+    onNavigateToLocalAudio: () -> Unit = {},
+    importAudioLauncher: androidx.activity.compose.ManagedActivityResultLauncher<Array<String>, List<Uri>>? = null,
+    pendingImportUris: List<Uri> = emptyList(),
+    onPendingImportUrisConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -206,6 +210,175 @@ fun StarSkyScreen(
     
     // 存储管理弹窗
     var showStorageDialog by remember { mutableStateOf(false) }
+
+    // ========== 导入音频（繁星「本地」分类） ==========
+    val importedAudios by org.xmsleep.app.audio.ImportedAudioManager.audios.collectAsState()
+    val importedPinnedIds by org.xmsleep.app.audio.ImportedAudioManager.pinnedIds.collectAsState()
+    val importedPlayingStates by audioManager.importedPlayingStates.collectAsState()
+
+    var importedGuideDismissed by remember {
+        mutableStateOf(org.xmsleep.app.preferences.PreferencesManager.getImportedGuideDismissed(context))
+    }
+    var isImporting by remember { mutableStateOf(false) }
+    var importProgressText by remember { mutableStateOf("") }
+    var importProgress by remember { mutableStateOf(0f) }
+    var importCancelRequested by remember { mutableStateOf(false) }
+    var pendingImports by remember {
+        mutableStateOf<List<org.xmsleep.app.audio.model.ImportedAudio>>(emptyList())
+    }
+    var pendingImportIndex by remember { mutableStateOf(0) }
+    var editingImported by remember { mutableStateOf<org.xmsleep.app.audio.model.ImportedAudio?>(null) }
+    var deletingImported by remember { mutableStateOf<org.xmsleep.app.audio.model.ImportedAudio?>(null) }
+    var selectedImportedForVolume by remember {
+        mutableStateOf<org.xmsleep.app.audio.model.ImportedAudio?>(null)
+    }
+    var importedVolume by remember { mutableStateOf(0.5f) }
+
+    val importFailureMessage: (org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason) -> String = { reason ->
+        when (reason) {
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.UNSUPPORTED_FORMAT ->
+                context.getString(R.string.imported_unsupported_format)
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.FILE_TOO_LARGE ->
+                context.getString(R.string.imported_file_too_large)
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.INSUFFICIENT_SPACE ->
+                context.getString(R.string.imported_insufficient_space)
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.UNREADABLE ->
+                context.getString(R.string.imported_unreadable)
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.COPY_FAILED ->
+                context.getString(R.string.imported_copy_failed)
+            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.CANCELLED ->
+                context.getString(R.string.imported_import_cancelled)
+        }
+    }
+
+    // 复制 + 解析，成功后进入确认弹窗（尚未入库）
+    fun startImport(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val remaining = org.xmsleep.app.audio.ImportedAudioManager.remainingSlots()
+        if (remaining <= 0) {
+            Toast.makeText(context, context.getString(R.string.imported_limit_reached), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (uris.size > remaining) {
+            Toast.makeText(context, context.getString(R.string.imported_count_limit), Toast.LENGTH_SHORT).show()
+        }
+        val targets = uris.take(remaining)
+        importCancelRequested = false
+        scope.launch {
+            isImporting = true
+            val staged = mutableListOf<org.xmsleep.app.audio.model.ImportedAudio>()
+            var failed = 0
+            try {
+            for (index in targets.indices) {
+                if (importCancelRequested) break
+                val uri = targets[index]
+                importProgressText = "${context.getString(R.string.imported_importing)} ${index + 1}/${targets.size}"
+                importProgress = 0f
+                when (val outcome = org.xmsleep.app.audio.ImportedAudioManager.stageFromUri(
+                    context,
+                    uri,
+                    onProgress = { importProgress = it },
+                    isCancelled = { importCancelRequested }
+                )) {
+                    is org.xmsleep.app.audio.ImportedAudioManager.ImportOutcome.Success -> {
+                        staged.add(
+                            outcome.audio.copy(
+                                iconKey = guessImportedIconKey(outcome.audio.originalName)
+                            )
+                        )
+                    }
+                    is org.xmsleep.app.audio.ImportedAudioManager.ImportOutcome.Failure -> {
+                        if (outcome.reason ==
+                            org.xmsleep.app.audio.ImportedAudioManager.ImportFailureReason.CANCELLED
+                        ) {
+                            break
+                        }
+                        failed++
+                        Toast.makeText(
+                            context,
+                            importFailureMessage(outcome.reason),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // 页面销毁/切屏导致协程取消：清理已暂存但未入库的副本，避免留下孤儿文件
+                staged.forEach { org.xmsleep.app.audio.ImportedAudioManager.discard(context, it) }
+                throw e
+            } finally {
+                isImporting = false
+            }
+            if (importCancelRequested) {
+                // 取消导入：清理已复制但未入库的副本
+                staged.forEach { org.xmsleep.app.audio.ImportedAudioManager.discard(context, it) }
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.imported_import_cancelled),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+            if (failed > 0 || staged.isNotEmpty()) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.imported_import_summary, staged.size, failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            if (staged.isEmpty()) return@launch
+            pendingImports = staged
+            pendingImportIndex = 0
+        }
+    }
+
+    fun advancePendingImport() {
+        if (pendingImportIndex + 1 < pendingImports.size) {
+            pendingImportIndex += 1
+        } else {
+            pendingImports = emptyList()
+            pendingImportIndex = 0
+        }
+    }
+
+    // 接收 Activity 层文件选择器返回的 Uri
+    LaunchedEffect(pendingImportUris) {
+        if (pendingImportUris.isNotEmpty()) {
+            val uris = pendingImportUris
+            onPendingImportUrisConsumed()
+            startImport(uris)
+        }
+    }
+
+    fun launchImportPicker() {
+        val launcher = importAudioLauncher
+        if (launcher == null) {
+            Logger.w("StarSkyScreen", "未提供文件选择器 launcher，导入入口不可用")
+            return
+        }
+        if (org.xmsleep.app.audio.ImportedAudioManager.isFull()) {
+            Toast.makeText(context, context.getString(R.string.imported_limit_reached), Toast.LENGTH_SHORT).show()
+        } else {
+            launcher.launch(arrayOf("audio/*"))
+        }
+    }
+
+    fun toggleImportedPlayback(audio: org.xmsleep.app.audio.model.ImportedAudio) {
+        if (audioManager.isPlayingImportedSound(audio.id)) {
+            audioManager.pauseImportedSound(audio.id)
+        } else {
+            audioManager.playImportedSound(context, audio)
+        }
+    }
+
+    fun toggleImportedPin(audio: org.xmsleep.app.audio.model.ImportedAudio) {
+        val pinned = importedPinnedIds.contains(audio.id)
+        if (!pinned && importedPinnedIds.size >= org.xmsleep.app.audio.ImportedAudioManager.MAX_PINNED) {
+            Toast.makeText(context, context.getString(R.string.imported_pin_limit), Toast.LENGTH_SHORT).show()
+            return
+        }
+        org.xmsleep.app.audio.ImportedAudioManager.setPinned(context, audio.id, !pinned)
+    }
     
     // 下拉刷新状态
     var isRefreshing by remember { mutableStateOf(false) }
@@ -625,7 +798,7 @@ fun StarSkyScreen(
         }
         
         // 音频列表
-        else if (remoteSounds.isNotEmpty()) {
+        else if (remoteSounds.isNotEmpty() || importedAudios.isNotEmpty()) {
             @Suppress("DEPRECATION")
             SwipeRefresh(
                 state = swipeRefreshState,
@@ -641,8 +814,8 @@ fun StarSkyScreen(
                 }
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-            // 构建所有分类列表（包括"全部"）
-            val allCategories = remember(categoryIds) { listOf(null) + categoryIds }
+            // 构建所有分类列表（包括"全部"与注入的「本地」Tab）
+            val allCategories = remember(categoryIds) { listOf(null) + categoryIds + IMPORTED_CATEGORY_ID }
             
             // 使用PagerState来管理页面状态，实现左右滑动
             val initialPage = remember(allCategories) { 
@@ -653,7 +826,10 @@ fun StarSkyScreen(
                 pageCount = { allCategories.size }
             )
             
-            // 同步PagerState和selectedCategory
+            // 单向同步：Pager → selectedCategory。
+            // 注意：Tab 点击与引导条跳转都直接操作 pagerState，不经过 selectedCategory；
+            // 这里绝不能反向用 selectedCategory 驱动 Pager，否则会与当前页状态形成竞态，
+            // 导致程序化跳转被拉回途经的分类（真机上表现为跳到「动物」）
             LaunchedEffect(pagerState.currentPage) {
                 val newCategory = allCategories.getOrNull(pagerState.currentPage)
                 if (newCategory != selectedCategory) {
@@ -661,16 +837,8 @@ fun StarSkyScreen(
                 }
             }
             
-            // 同步selectedCategory和PagerState
-            LaunchedEffect(selectedCategory) {
-                val targetIndex = allCategories.indexOfFirst { it == selectedCategory }
-                if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
-                    pagerState.animateScrollToPage(targetIndex)
-                }
-            }
-            
             // 分类筛选 - 使用Tab Row样式（传统标签页样式）
-            if (categoryIds.isNotEmpty()) {
+            if (allCategories.isNotEmpty()) {
                 ScrollableTabRow(
                     selectedTabIndex = pagerState.currentPage,
                     modifier = Modifier
@@ -695,10 +863,13 @@ fun StarSkyScreen(
                             text = {
                                 Box {
                                     Text(
-                                        text = if (categoryId == null) 
-                                            context.getString(R.string.all_categories) 
-                                        else 
-                                            getCategoryDisplayName(categoryId),
+                                        text = when {
+                                            categoryId == null ->
+                                                context.getString(R.string.all_categories)
+                                            categoryId == IMPORTED_CATEGORY_ID ->
+                                                context.getString(R.string.imported_category)
+                                            else -> getCategoryDisplayName(categoryId)
+                                        },
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                         fontSize = if (selected) 16.sp else 14.sp,
                                         color = if (selected) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -749,6 +920,28 @@ fun StarSkyScreen(
                         contentPadding = PaddingValues(bottom = 140.dp), // 增加底部 padding 避开底部导航栏
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                    // 首次引导条（一次性，关闭后不再出现）
+                    if (!importedGuideDismissed) {
+                        item(key = "imported_guide_banner") {
+                            ImportedGuideBanner(
+                                onClick = { launchImportPicker() },
+                                onDismiss = {
+                                    importedGuideDismissed = true
+                                    org.xmsleep.app.preferences.PreferencesManager
+                                        .saveImportedGuideDismissed(context, true)
+                                    // 引导用户直达「本地」分类，让用户知道导入入口在哪
+                                    // 直接跳转 Pager：currentPage 的监听会把 selectedCategory
+                                    // 同步到「本地」，避免经过 selectedCategory 引发双向同步竞态
+                                    val targetIndex = allCategories.indexOfFirst { it == IMPORTED_CATEGORY_ID }
+                                    if (targetIndex >= 0) {
+                                        scope.launch { pagerState.scrollToPage(targetIndex) }
+                                    }
+                                    scope.launch { lazyListState.scrollToItem(0) }
+                                }
+                            )
+                        }
+                    }
+
                     sortedCategories.forEach { categoryId ->
                         val categorySounds = soundsByCategory[categoryId] ?: emptyList()
                         if (categorySounds.isNotEmpty()) {
@@ -911,7 +1104,55 @@ fun StarSkyScreen(
                             }
                         }
                     }
+
+                    // 导入音频分组（「本地」）：仅在有导入音频时显示，不放入口
+                    if (importedAudios.isNotEmpty()) {
+                        item(key = "category_imported") {
+                            Text(
+                                text = context.getString(R.string.imported_category),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+
+                        item(key = "grid_imported") {
+                            ImportedCardsGrid(
+                                audios = importedAudios,
+                                pinnedIds = importedPinnedIds,
+                                playingStates = importedPlayingStates,
+                                columnsCount = columnsCount,
+                                onCardClick = { audio -> toggleImportedPlayback(audio) },
+                                onVolumeClick = { audio ->
+                                    selectedImportedForVolume = audio
+                                    importedVolume = audioManager.getImportedVolume(audio.id)
+                                },
+                                onEdit = { editingImported = it },
+                                onTogglePin = { audio -> toggleImportedPin(audio) },
+                                onDelete = { deletingImported = it }
+                            )
+                        }
+                    }
                 }
+                } else if (category == IMPORTED_CATEGORY_ID) {
+                    ImportedAudioTabContent(
+                        audios = importedAudios,
+                        pinnedIds = importedPinnedIds,
+                        playingStates = importedPlayingStates,
+                        columnsCount = columnsCount,
+                        onAdd = { launchImportPicker() },
+                        onCardClick = { audio -> toggleImportedPlayback(audio) },
+                        onVolumeClick = { audio ->
+                            selectedImportedForVolume = audio
+                            importedVolume = audioManager.getImportedVolume(audio.id)
+                        },
+                        onEdit = { editingImported = it },
+                        onTogglePin = { audio -> toggleImportedPin(audio) },
+                        onDelete = { deletingImported = it },
+                        onScrollDetected = onScrollDetected
+                    )
                 } else {
                     // 其他分类，直接显示
                     val filteredSounds = remoteSounds.filter { it.category == category }
@@ -1212,6 +1453,117 @@ fun StarSkyScreen(
                 onDismiss = { showStorageDialog = false }
             )
         }
-        
+
+        // 导入进度（支持取消，取消后清理已复制的副本）
+        if (isImporting) {
+            ImportedAudioProgressDialog(
+                text = importProgressText,
+                progress = importProgress,
+                onCancel = { importCancelRequested = true }
+            )
+        }
+
+        // 导入确认弹窗（逐个确认，多选时可「全部使用默认」）
+        if (pendingImports.isNotEmpty()) {
+            val pending = pendingImports[pendingImportIndex]
+            ImportedAudioEditDialog(
+                title = context.getString(R.string.imported_dialog_title_new),
+                initialName = pending.displayName,
+                initialIconKey = pending.iconKey,
+                previewFile = org.xmsleep.app.audio.ImportedAudioManager.getFile(context, pending),
+                showUseDefaultAll = pendingImports.size > 1,
+                onConfirm = { name, iconKey ->
+                    scope.launch {
+                        val committed = org.xmsleep.app.audio.ImportedAudioManager.commit(
+                            context,
+                            pending.copy(
+                                displayName = name.ifBlank { pending.originalName },
+                                iconKey = iconKey
+                            )
+                        )
+                        if (!committed) {
+                            // 并发导入导致名额已满：清理暂存文件并提示
+                            org.xmsleep.app.audio.ImportedAudioManager.discard(context, pending)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.imported_limit_reached),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        advancePendingImport()
+                    }
+                },
+                onUseDefaultAll = {
+                    scope.launch {
+                        pendingImports.forEach { audio ->
+                            if (!org.xmsleep.app.audio.ImportedAudioManager.commit(context, audio)) {
+                                org.xmsleep.app.audio.ImportedAudioManager.discard(context, audio)
+                            }
+                        }
+                        pendingImports = emptyList()
+                        pendingImportIndex = 0
+                    }
+                },
+                onDismiss = {
+                    org.xmsleep.app.audio.ImportedAudioManager.discard(context, pending)
+                    advancePendingImport()
+                }
+            )
+        }
+
+        // 编辑弹窗（改名 / 换图标 / 试听）
+        editingImported?.let { audio ->
+            ImportedAudioEditDialog(
+                title = context.getString(R.string.imported_dialog_title_edit),
+                initialName = audio.displayName,
+                initialIconKey = audio.iconKey,
+                previewFile = org.xmsleep.app.audio.ImportedAudioManager.getFile(context, audio),
+                showUseDefaultAll = false,
+                onConfirm = { name, iconKey ->
+                    scope.launch {
+                        org.xmsleep.app.audio.ImportedAudioManager.update(context, audio.id, name, iconKey)
+                        audioManager.updateImportedTitle(
+                            audio.id,
+                            org.xmsleep.app.audio.ImportedAudioManager.sanitizeName(name)
+                                .ifBlank { audio.originalName }
+                        )
+                        editingImported = null
+                    }
+                },
+                onUseDefaultAll = {},
+                onDismiss = { editingImported = null }
+            )
+        }
+
+        // 删除确认（说明不会删除手机里的原文件）
+        deletingImported?.let { audio ->
+            ImportedAudioDeleteDialog(
+                audio = audio,
+                onConfirm = {
+                    scope.launch {
+                        audioManager.pauseImportedSound(audio.id)
+                        audioManager.releaseImportedPlayer(audio.id)
+                        org.xmsleep.app.audio.ImportedAudioManager.delete(context, audio.id)
+                        deletingImported = null
+                    }
+                },
+                onDismiss = { deletingImported = null }
+            )
+        }
+
+        // 导入音频音量弹窗
+        ImportedVolumePopup(
+            visible = selectedImportedForVolume != null,
+            title = selectedImportedForVolume?.displayName ?: "",
+            volume = importedVolume,
+            onVolumeChange = { newVolume ->
+                importedVolume = newVolume
+                selectedImportedForVolume?.let { audio ->
+                    audioManager.setImportedVolume(audio.id, newVolume)
+                }
+            },
+            onDismiss = { selectedImportedForVolume = null }
+        )
+
     }
 }

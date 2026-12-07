@@ -208,6 +208,32 @@ object PreferencesManager {
     fun getLocalAudioVolume(context: Context, audioId: Long, default: Float = 0.5f): Float =
         AudioPrefs.getLocalAudioVolume(context, audioId, default)
 
+    // ==================== 导入音频（繁星「本地」分类） ====================
+
+    fun saveImportedAudios(context: Context, json: String) = AudioPrefs.saveImportedAudios(context, json)
+
+    fun getImportedAudios(context: Context): String = AudioPrefs.getImportedAudios(context)
+
+    fun saveImportedPinned(context: Context, ids: Set<String>) = AudioPrefs.saveImportedPinned(context, ids)
+
+    fun getImportedPinned(context: Context): Set<String> = AudioPrefs.getImportedPinned(context)
+
+    fun saveImportedGuideDismissed(context: Context, dismissed: Boolean) =
+        AudioPrefs.saveImportedGuideDismissed(context, dismissed)
+
+    fun getImportedGuideDismissed(context: Context): Boolean = AudioPrefs.getImportedGuideDismissed(context)
+
+    fun saveRecentImportedSounds(context: Context, ids: List<String>) =
+        AudioPrefs.saveRecentImportedSounds(context, ids)
+
+    fun getRecentImportedSounds(context: Context): List<String> = AudioPrefs.getRecentImportedSounds(context)
+
+    fun saveImportedSoundVolume(context: Context, audioId: String, volume: Float) =
+        AudioPrefs.saveImportedSoundVolume(context, audioId, volume)
+
+    fun getImportedSoundVolume(context: Context, audioId: String, default: Float = 0.5f): Float =
+        AudioPrefs.getImportedSoundVolume(context, audioId, default)
+
     // ==================== 定时器与番茄时钟 ====================
 
     fun saveAutoCountdownMinutes(context: Context, minutes: Int) =

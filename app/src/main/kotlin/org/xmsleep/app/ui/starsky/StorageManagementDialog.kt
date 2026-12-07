@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,8 @@ import org.xmsleep.app.ui.components.FrostedPopup
 import org.xmsleep.app.ui.components.FrostedGlassSheet
 import org.xmsleep.app.audio.AudioCacheManager
 import org.xmsleep.app.audio.DownloadProgress
+import org.xmsleep.app.audio.ImportedAudioManager
+import org.xmsleep.app.audio.ImportedSoundPlayer
 import org.xmsleep.app.audio.model.AudioSource
 import org.xmsleep.app.audio.model.SoundCategory
 import org.xmsleep.app.audio.model.SoundMetadata
@@ -98,6 +102,8 @@ fun StorageManagementDialog(
     }
 
     var cacheSize by remember { mutableStateOf(cacheManager.getCacheSize()) }
+    val importedAudios by ImportedAudioManager.audios.collectAsState()
+    var showClearImportedConfirm by remember { mutableStateOf(false) }
     var categoryCachedCounts by remember {
         mutableStateOf(
             downloadableCategoryIds.associateWith { categoryId ->
@@ -304,6 +310,59 @@ fun StorageManagementDialog(
                         }
                     }
                 }
+
+                // 我的音频（导入音频）统计与清理入口
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = context.getString(R.string.imported_storage_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+
+                        Spacer(Modifier.height(4.dp))
+
+                        Text(
+                            text = context.getString(
+                                R.string.imported_storage_summary,
+                                importedAudios.size,
+                                ImportedAudioManager.MAX_COUNT,
+                                formatBytes(importedAudios.sumOf { it.sizeBytes })
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(Modifier.height(4.dp))
+
+                        Text(
+                            text = context.getString(R.string.imported_uninstall_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        if (importedAudios.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = { showClearImportedConfirm = true }) {
+                                    Text(
+                                        text = context.getString(R.string.imported_storage_clear),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Row(
                 modifier = Modifier
@@ -329,6 +388,35 @@ fun StorageManagementDialog(
                 }
             }
         }
+    }
+
+    if (showClearImportedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearImportedConfirm = false },
+            title = { Text(context.getString(R.string.imported_storage_clear)) },
+            text = { Text(context.getString(R.string.imported_storage_clear_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            ImportedSoundPlayer.getInstance().stopAllImportedSounds()
+                            ImportedAudioManager.clearAll(context)
+                            showClearImportedConfirm = false
+                        }
+                    }
+                ) {
+                    Text(
+                        text = context.getString(R.string.imported_delete_confirm),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearImportedConfirm = false }) {
+                    Text(context.getString(R.string.imported_cancel))
+                }
+            }
+        )
     }
 }
 

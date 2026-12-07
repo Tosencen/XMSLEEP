@@ -36,6 +36,7 @@ class MusicService : Service() {
     // 保存最后一次播放的音频状态，用于暂停/恢复（线程安全）
     private val lastPlayingLocalSounds: MutableSet<AudioManager.Sound> = Collections.synchronizedSet(mutableSetOf())
     private val lastPlayingRemoteSoundIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    private val lastPlayingImportedIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
     
     // 恢复播放标志：恢复期间不要更新保存的播放列表
     private var isRestoring = false
@@ -128,7 +129,10 @@ class MusicService : Service() {
         val localAudioPlayer = org.xmsleep.app.audio.LocalAudioPlayer.getInstance()
         val localAudioCount = localAudioPlayer.playingAudioIds.value.size
         isPlaying = audioManager.hasAnyPlayingSounds() || localAudioCount > 0
-        playingSoundsCount = audioManager.getPlayingSounds().size + audioManager.getPlayingRemoteSoundIds().size + localAudioCount
+        playingSoundsCount = audioManager.getPlayingSounds().size +
+            audioManager.getPlayingRemoteSoundIds().size +
+            audioManager.getPlayingImportedSoundIds().size +
+            localAudioCount
         
         // 启动前台服务
         startForegroundService()
@@ -230,6 +234,9 @@ class MusicService : Service() {
             
             lastPlayingRemoteSoundIds.clear()
             lastPlayingRemoteSoundIds.addAll(audioManager.getPlayingRemoteSoundIds())
+
+            lastPlayingImportedIds.clear()
+            lastPlayingImportedIds.addAll(audioManager.getPlayingImportedSoundIds())
         }
         
         // 如果有倒计时，更新倒计时文本
@@ -267,6 +274,9 @@ class MusicService : Service() {
             lastPlayingRemoteSoundIds.clear()
             lastPlayingRemoteSoundIds.addAll(audioManager.getPlayingRemoteSoundIds())
 
+            lastPlayingImportedIds.clear()
+            lastPlayingImportedIds.addAll(audioManager.getPlayingImportedSoundIds())
+
             isPausing = true
             try {
                 // 暂停本地音频文件（保存播放位置）
@@ -290,7 +300,7 @@ class MusicService : Service() {
             isPlaying = false
         } else {
             // 当前已暂停，恢复上次播放的音频
-            if (lastPlayingLocalSounds.isEmpty() && lastPlayingRemoteSoundIds.isEmpty() && !audioManager.isRadioWasPlaying() && !meditationPaused && !localAudioPlayer.hasPausedAudios()) {
+            if (lastPlayingLocalSounds.isEmpty() && lastPlayingRemoteSoundIds.isEmpty() && lastPlayingImportedIds.isEmpty() && !audioManager.isRadioWasPlaying() && !meditationPaused && !localAudioPlayer.hasPausedAudios()) {
                 // 没有可恢复的音频，关闭服务
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -343,7 +353,23 @@ class MusicService : Service() {
                     }
                 }
 
-                // ⑤ 恢复冥想（仅当冥想处于暂停状态时）
+                // ⑤ 恢复导入音频（繁星「本地」分类）
+                val importedToRestore = lastPlayingImportedIds.toList()
+                importedToRestore.forEach { audioId ->
+                    try {
+                        val audio = org.xmsleep.app.audio.ImportedAudioManager.getById(audioId)
+                        if (audio != null) {
+                            audioManager.playImportedSound(applicationContext ?: return, audio)
+                            restoredAnything = true
+                        } else {
+                            Logger.w(TAG, "无法恢复导入音频 $audioId：元数据不存在")
+                        }
+                    } catch (e: Exception) {
+                        Logger.e(TAG, "恢复导入音频 $audioId 失败: ${e.message}")
+                    }
+                }
+
+                // ⑥ 恢复冥想（仅当冥想处于暂停状态时）
                 if (meditationPaused) {
                     if (meditation.resume(applicationContext)) {
                         restoredAnything = true
@@ -382,6 +408,7 @@ class MusicService : Service() {
         // 清理保存的播放列表，防止服务意外重启时恢复过期音频
         lastPlayingLocalSounds.clear()
         lastPlayingRemoteSoundIds.clear()
+        lastPlayingImportedIds.clear()
         audioManager.setRadioWasPlaying(false)
         
         // 停止前台服务

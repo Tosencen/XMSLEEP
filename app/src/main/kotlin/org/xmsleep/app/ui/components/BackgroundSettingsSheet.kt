@@ -294,39 +294,42 @@ fun BackgroundSettingsSheet(
                         )
                     )
                 }
-                // Blur
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = localizedContext.getString(R.string.blur_amount),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                            color = if (hasBg) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha)
-                        )
-                        Text(
-                            text = if (hasBg) (if (localBlurRadius <= 0) localizedContext.getString(R.string.off) else "${localBlurRadius.toInt()}dp") else "--",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (hasBg) 0.6f else disabledAlpha)
+                // Blur：背景模糊依赖 Android 12+ 的硬件模糊能力，
+                // 设备不支持时整列隐藏，避免给出一个点了没反应的滑杆
+                if (BlurCapability.isSupported) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = localizedContext.getString(R.string.blur_amount),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                color = if (hasBg) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha)
+                            )
+                            Text(
+                                text = if (hasBg) (if (localBlurRadius <= 0) localizedContext.getString(R.string.off) else "${localBlurRadius.toInt()}dp") else "--",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (hasBg) 0.6f else disabledAlpha)
+                            )
+                        }
+                        Slider(
+                            value = localBlurRadius,
+                            onValueChange = {
+                                localBlurRadius = it
+                                onBlurRadiusChange(it)
+                            },
+                            valueRange = 0f..25f,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = hasBg,
+                            colors = SliderDefaults.colors(
+                                disabledThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha),
+                                disabledActiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = disabledAlpha),
+                                disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = disabledAlpha)
+                            )
                         )
                     }
-                    Slider(
-                        value = localBlurRadius,
-                        onValueChange = {
-                            localBlurRadius = it
-                            onBlurRadiusChange(it)
-                        },
-                        valueRange = 0f..25f,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = hasBg,
-                        colors = SliderDefaults.colors(
-                            disabledThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha),
-                            disabledActiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = disabledAlpha),
-                            disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = disabledAlpha)
-                        )
-                    )
                 }
             }
 

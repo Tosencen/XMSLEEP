@@ -242,6 +242,10 @@ class MusicServiceManager private constructor() {
                     val metadata = remotePlayer.getRemoteMetadata(item.soundId)?.first
                     descriptions.add(metadata?.name ?: item.soundId)
                 }
+                is PlayingItem.ImportedSound -> {
+                    val title = ImportedSoundPlayer.getInstance().getTitle(item.audioId)
+                    descriptions.add(title ?: item.audioId)
+                }
             }
         }
         return descriptions
@@ -268,7 +272,8 @@ class MusicServiceManager private constructor() {
      */
     fun saveRecentPlayingSounds(
         localPlayer: LocalSoundPlayer,
-        remotePlayer: RemoteSoundPlayer
+        remotePlayer: RemoteSoundPlayer,
+        importedPlayer: ImportedSoundPlayer
     ) {
         try {
             val context = applicationContext ?: return
@@ -277,16 +282,21 @@ class MusicServiceManager private constructor() {
 
             val playingLocalSounds = localPlayer.getPlayingSounds().map { it.name }
             val playingRemoteSounds = remotePlayer.getPlayingRemoteSoundIds()
+            val playingImportedSounds = importedPlayer.getPlayingImportedSoundIds()
 
-            val hasAnyPlaying = playingLocalSounds.isNotEmpty() || playingRemoteSounds.isNotEmpty()
+            val hasAnyPlaying = playingLocalSounds.isNotEmpty() ||
+                playingRemoteSounds.isNotEmpty() ||
+                playingImportedSounds.isNotEmpty()
 
             if (hasAnyPlaying) {
                 PreferencesManager.saveRecentLocalSounds(context, playingLocalSounds)
                 PreferencesManager.saveRecentRemoteSounds(context, playingRemoteSounds)
+                PreferencesManager.saveRecentImportedSounds(context, playingImportedSounds)
 
                 Logger.d(TAG, "✓ 已保存最近播放记录:")
                 Logger.d(TAG, "  - 本地声音: ${playingLocalSounds.joinToString().ifEmpty { "无" }}")
                 Logger.d(TAG, "  - 远程声音: ${playingRemoteSounds.joinToString().ifEmpty { "无" }}")
+                Logger.d(TAG, "  - 导入音频: ${playingImportedSounds.joinToString().ifEmpty { "无" }}")
             } else {
                 Logger.d(TAG, "✓ 当前没有正在播放的音频，保留之前的最近播放记录")
             }
@@ -350,9 +360,49 @@ class MusicServiceManager private constructor() {
                 }
             }
 
+            playRecentImportedSounds(context)
+
             Logger.d(TAG, "播放最近声音完成")
         } catch (e: Exception) {
             Logger.e(TAG, "播放最近声音失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 恢复最近播放的导入音频（文件已丢失的跳过）
+     */
+    private fun playRecentImportedSounds(context: Context) {
+        val recentImportedSounds = PreferencesManager.getRecentImportedSounds(context)
+        if (recentImportedSounds.isEmpty()) return
+
+        Logger.d(TAG, "最近播放的导入音频数量: ${recentImportedSounds.size}")
+        val importedPlayer = ImportedSoundPlayer.getInstance()
+        CoroutineScope(Dispatchers.Main).launch {
+            recentImportedSounds.forEach { audioId ->
+                try {
+                    val audio = ImportedAudioManager.getById(audioId)
+                    if (audio == null) {
+                        Logger.w(TAG, "无法播放最近的导入音频 $audioId：元数据不存在")
+                        return@forEach
+                    }
+                    val file = withContext(Dispatchers.IO) {
+                        ImportedAudioManager.getFile(context, audio)
+                    }
+                    if (!file.exists()) {
+                        Logger.w(TAG, "无法播放最近的导入音频 $audioId：文件不存在")
+                        return@forEach
+                    }
+                    importedPlayer.playImportedSound(
+                        context,
+                        audio,
+                        file,
+                        AudioManager.MAX_CONCURRENT_SOUNDS
+                    )
+                    Logger.d(TAG, "成功播放最近的导入音频: $audioId")
+                } catch (e: Exception) {
+                    Logger.e(TAG, "播放最近的导入音频 $audioId 失败: ${e.message}")
+                }
+            }
         }
     }
 
@@ -362,7 +412,10 @@ class MusicServiceManager private constructor() {
     fun hasRecentSounds(context: Context): Boolean {
         val recentLocalSounds = PreferencesManager.getRecentLocalSounds(context)
         val recentRemoteSounds = PreferencesManager.getRecentRemoteSounds(context)
-        return recentLocalSounds.isNotEmpty() || recentRemoteSounds.isNotEmpty()
+        val recentImportedSounds = PreferencesManager.getRecentImportedSounds(context)
+        return recentLocalSounds.isNotEmpty() ||
+            recentRemoteSounds.isNotEmpty() ||
+            recentImportedSounds.isNotEmpty()
     }
 
     /**
@@ -392,7 +445,10 @@ class MusicServiceManager private constructor() {
     private fun hasAnyPlayingSounds(): Boolean {
         val localPlayer = LocalSoundPlayer.getInstance()
         val remotePlayer = RemoteSoundPlayer.getInstance()
-        return localPlayer.hasAnyPlayingSounds() || remotePlayer.hasAnyPlayingSounds()
+        val importedPlayer = ImportedSoundPlayer.getInstance()
+        return localPlayer.hasAnyPlayingSounds() ||
+            remotePlayer.hasAnyPlayingSounds() ||
+            importedPlayer.hasAnyPlayingSounds()
     }
 
     /**
@@ -411,4 +467,5 @@ class MusicServiceManager private constructor() {
 sealed class PlayingItem {
     data class LocalSound(val sound: AudioManager.Sound) : PlayingItem()
     data class RemoteSound(val soundId: String) : PlayingItem()
+    data class ImportedSound(val audioId: String) : PlayingItem()
 }

@@ -796,4 +796,47 @@
     <string name="radio_online_count">%1$d online</string>
     <string name="share_app_desc">White noise sleep app</string>
     <string name="share_text">From XMSLEEP - White noise sleep app</string>
+
+    <!-- Star Sky · Imported audio -->
+    <string name="imported_category">Local</string>
+    <string name="imported_empty_title">Add your audio</string>
+    <string name="imported_empty_desc">Audio stays on this device and is never uploaded</string>
+    <string name="imported_choose_files">Choose audio files</string>
+    <string name="imported_add_card">Add</string>
+    <string name="imported_guide_banner">You can import your own audio into Star Sky</string>
+    <string name="imported_guide_dismiss">Got it</string>
+    <string name="imported_limit_reached">Limit of 50 audio files reached. Delete some first</string>
+    <string name="imported_count_limit">You can import up to 50 audio files</string>
+    <string name="imported_file_too_large">File is over 200MB and can\'t be imported</string>
+    <string name="imported_insufficient_space">Not enough storage space to import</string>
+    <string name="imported_unsupported_format">Unsupported audio format</string>
+    <string name="imported_unreadable">Couldn\'t read this audio file</string>
+    <string name="imported_copy_failed">Import failed</string>
+    <string name="imported_importing">Importing…</string>
+    <string name="imported_import_summary">Import complete: %1$d succeeded, %2$d failed</string>
+    <string name="imported_dialog_title_new">Import Audio</string>
+    <string name="imported_dialog_title_edit">Edit Audio</string>
+    <string name="imported_name_label">Display name</string>
+    <string name="imported_name_hint">Rename (shown only in the app)</string>
+    <string name="imported_icon_label">Choose icon</string>
+    <string name="imported_preview">Preview</string>
+    <string name="imported_stop_preview">Stop preview</string>
+    <string name="imported_confirm">OK</string>
+    <string name="imported_cancel">Cancel</string>
+    <string name="imported_use_default_all">Use defaults for all</string>
+    <string name="imported_menu_edit">Edit</string>
+    <string name="imported_menu_pin">Pin to top</string>
+    <string name="imported_menu_unpin">Unpin</string>
+    <string name="imported_menu_delete">Delete</string>
+    <string name="imported_delete_title">Delete Audio</string>
+    <string name="imported_delete_message">\"%1$s\" will be removed from Star Sky. The original file on your phone won\'t be deleted.</string>
+    <string name="imported_delete_confirm">Delete</string>
+    <string name="imported_storage_title">My Audio</string>
+    <string name="imported_storage_summary">Imported %1$d/%2$d · Using %3$s</string>
+    <string name="imported_storage_clear">Clear My Audio</string>
+    <string name="imported_storage_clear_confirm">All imported audio will be deleted. The original files on your phone won\'t be deleted.</string>
+    <string name="imported_uninstall_notice">Uninstalling the app will delete your imported audio</string>
+    <string name="imported_file_missing">The audio file is missing</string>
+    <string name="imported_import_cancelled">Import cancelled</string>
+    <string name="imported_pin_limit">You can pin up to 10 audios</string>
 </resources>

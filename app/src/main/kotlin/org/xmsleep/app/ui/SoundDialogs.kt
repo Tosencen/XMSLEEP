@@ -187,8 +187,9 @@ fun TimerDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
                 presetMinutes.forEach { mins ->
                     FilterChip(
@@ -203,7 +204,11 @@ fun TimerDialog(
             }
 
             // M3 圆盘时间选择器（小时/分钟同一圆盘，点击中央数字切换模式）
-            TimePicker(state = timePickerState)
+            // 必须显式居中：TimePicker 在 Column 中默认 Start 对齐，会明显偏右
+            TimePicker(
+                state = timePickerState,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
         Row(
             modifier = Modifier

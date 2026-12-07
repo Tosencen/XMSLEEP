@@ -118,6 +118,11 @@ object Constants {
         const val LOCAL_AUDIO_PLAY_MODE = "local_audio_play_mode"
         const val LOCAL_AUDIO_POSITION = "local_audio_position"
         const val VOLUME_PREFIX = "volume_"
+
+        const val IMPORTED_AUDIO_LIST = "imported_audio_list"
+        const val IMPORTED_PINNED = "imported_pinned"
+        const val IMPORTED_GUIDE_DISMISSED = "imported_audio_guide_dismissed"
+        const val RECENT_IMPORTED_SOUNDS = "recent_imported_sounds"
         
         const val BACKGROUND_SELECTION = "background_animation_selection"
         const val CUSTOM_BACKGROUND_URI = "custom_background_uri"

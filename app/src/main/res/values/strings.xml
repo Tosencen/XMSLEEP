@@ -787,4 +787,47 @@
     <string name="radio_online_count">%1$d 人</string>
     <string name="share_app_desc">白噪音助眠应用</string>
     <string name="share_text">来自 XMSLEEP - 白噪音助眠应用</string>
+
+    <!-- 繁星 · 本地导入音频 -->
+    <string name="imported_category">本地</string>
+    <string name="imported_empty_title">添加你的音频</string>
+    <string name="imported_empty_desc">音频只保存在本机，不会上传</string>
+    <string name="imported_choose_files">选择音频文件</string>
+    <string name="imported_add_card">添加</string>
+    <string name="imported_guide_banner">可以把你的音频导入繁星</string>
+    <string name="imported_guide_dismiss">知道了</string>
+    <string name="imported_limit_reached">已达上限 50 个音频，请先删除一些</string>
+    <string name="imported_count_limit">最多导入 50 个音频</string>
+    <string name="imported_file_too_large">文件超过 200MB，无法导入</string>
+    <string name="imported_insufficient_space">存储空间不足，无法导入</string>
+    <string name="imported_unsupported_format">不支持的音频格式</string>
+    <string name="imported_unreadable">无法读取该音频文件</string>
+    <string name="imported_copy_failed">导入失败</string>
+    <string name="imported_importing">正在导入…</string>
+    <string name="imported_import_summary">导入完成：成功 %1$d 个，失败 %2$d 个</string>
+    <string name="imported_dialog_title_new">导入音频</string>
+    <string name="imported_dialog_title_edit">编辑音频</string>
+    <string name="imported_name_label">显示名称</string>
+    <string name="imported_name_hint">重命名（仅在应用内显示）</string>
+    <string name="imported_icon_label">选择图标</string>
+    <string name="imported_preview">试听</string>
+    <string name="imported_stop_preview">停止试听</string>
+    <string name="imported_confirm">确定</string>
+    <string name="imported_cancel">取消</string>
+    <string name="imported_use_default_all">全部使用默认</string>
+    <string name="imported_menu_edit">编辑</string>
+    <string name="imported_menu_pin">置顶</string>
+    <string name="imported_menu_unpin">取消置顶</string>
+    <string name="imported_menu_delete">删除</string>
+    <string name="imported_delete_title">删除音频</string>
+    <string name="imported_delete_message">将从繁星中删除「%1$s」，不会删除手机里的原文件。</string>
+    <string name="imported_delete_confirm">删除</string>
+    <string name="imported_storage_title">我的音频</string>
+    <string name="imported_storage_summary">已导入 %1$d/%2$d 个 · 占用 %3$s</string>
+    <string name="imported_storage_clear">清空我的音频</string>
+    <string name="imported_storage_clear_confirm">将删除全部导入的音频，不会删除手机里的原文件。</string>
+    <string name="imported_uninstall_notice">卸载应用会删除导入的音频</string>
+    <string name="imported_file_missing">音频文件已丢失</string>
+    <string name="imported_import_cancelled">已取消导入</string>
+    <string name="imported_pin_limit">最多置顶 10 个音频</string>
 </resources>

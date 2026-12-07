@@ -194,6 +194,15 @@ fun XMSLEEPApp() {
         Logger.d("MainActivity", "位置权限请求结果: $isGranted")
     }
 
+    // 导入音频文件选择 launcher（繁星「本地」分类使用）
+    // 页面所在组合拿不到 ActivityResultRegistryOwner，因此在 Activity 层创建后传入
+    var pendingImportUris by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+    val importAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        pendingImportUris = uris
+    }
+
     // 调色板颜色列表（硬编码的柔和粉彩色，12色）
     val paletteColors = remember {
         listOf(
@@ -379,6 +388,9 @@ fun XMSLEEPApp() {
                     currentLanguage = currentLanguage,
                     audioPermissionLauncher = audioPermissionLauncher,
                     locationPermissionLauncher = locationPermissionLauncher,
+                    importAudioLauncher = importAudioLauncher,
+                    pendingImportUris = pendingImportUris,
+                    onPendingImportUrisConsumed = { pendingImportUris = emptyList() },
                     onAudioPermissionGranted = { shouldNavigateToLocalAudio = true },
                     selectedLanguageCode = selectedLanguageCode,
                     onLanguageCodeChange = { code ->

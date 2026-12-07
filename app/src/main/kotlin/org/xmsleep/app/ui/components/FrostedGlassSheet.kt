@@ -129,6 +129,9 @@ fun FrostedGlassSheet(
     }
 
     val surfaceColor = MaterialTheme.colorScheme.surface
+    // 低版本/风险机型没有真实模糊能力：与底部导航栏降级策略保持一致，
+    // 遮罩与面板都改用不透明实色，避免出现「半透明色块 + 背后内容透出」的破损观感
+    val blurEnabled = BlurCapability.isSupported
 
     if (!rendered) return
 
@@ -151,14 +154,17 @@ fun FrostedGlassSheet(
                 .fillMaxSize()
                 .graphicsLayer { alpha = alphaProgress.value.coerceIn(0f, 1f) }
                 .then(
-                    if (resolvedHazeState != null) {
+                    if (blurEnabled && resolvedHazeState != null) {
                         Modifier.hazeChild(state = resolvedHazeState) {
                             this.blurRadius = blurRadius
                             noiseFactor = 0.16f
                             backgroundColor = surfaceColor
                         }
-                    } else {
+                    } else if (blurEnabled) {
                         Modifier.background(surfaceColor.copy(alpha = 0.6f))
+                    } else {
+                        // 无模糊能力：完全不透明遮罩，背后内容不再透出
+                        Modifier.background(surfaceColor)
                     }
                 )
         )
@@ -178,18 +184,22 @@ fun FrostedGlassSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(sheetColor)
-                    .border(
-                        border = BorderStroke(
-                            width = 0.5.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                )
+                    .background(if (blurEnabled) sheetColor else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .then(
+                        if (blurEnabled) {
+                            Modifier.border(
+                                border = BorderStroke(
+                                    width = 0.5.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                        )
+                                    )
+                                ),
+                                shape = RoundedCornerShape(24.dp)
                             )
-                        ),
-                        shape = RoundedCornerShape(24.dp)
+                        } else Modifier
                     )
                     .padding(24.dp),
                 content = content

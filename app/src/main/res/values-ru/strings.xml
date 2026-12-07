@@ -834,4 +834,47 @@
     <string name="radio_online_count">%1$d в сети</string>
     <string name="share_app_desc">Приложение для сна с белым шумом</string>
     <string name="share_text">Из XMSLEEP - Приложение для сна с белым шумом</string>
+
+    <!-- Звёзды · Импортированное аудио -->
+    <string name="imported_category">Локальное аудио</string>
+    <string name="imported_empty_title">Добавьте своё аудио</string>
+    <string name="imported_empty_desc">Аудио хранится только на устройстве и не загружается в сеть</string>
+    <string name="imported_choose_files">Выбрать аудиофайлы</string>
+    <string name="imported_add_card">Добавить</string>
+    <string name="imported_guide_banner">Вы можете импортировать своё аудио в «Звёзды»</string>
+    <string name="imported_guide_dismiss">Понятно</string>
+    <string name="imported_limit_reached">Достигнут лимит в 50 аудиофайлов. Сначала удалите несколько</string>
+    <string name="imported_count_limit">Можно импортировать не более 50 аудиофайлов</string>
+    <string name="imported_file_too_large">Файл больше 200 МБ, импорт невозможен</string>
+    <string name="imported_insufficient_space">Недостаточно места в хранилище для импорта</string>
+    <string name="imported_unsupported_format">Неподдерживаемый формат аудио</string>
+    <string name="imported_unreadable">Не удалось прочитать этот аудиофайл</string>
+    <string name="imported_copy_failed">Ошибка импорта</string>
+    <string name="imported_importing">Импорт…</string>
+    <string name="imported_import_summary">Импорт завершён: успешно %1$d, с ошибкой %2$d</string>
+    <string name="imported_dialog_title_new">Импорт аудио</string>
+    <string name="imported_dialog_title_edit">Редактировать аудио</string>
+    <string name="imported_name_label">Отображаемое имя</string>
+    <string name="imported_name_hint">Переименовать (видно только в приложении)</string>
+    <string name="imported_icon_label">Выбрать значок</string>
+    <string name="imported_preview">Прослушать</string>
+    <string name="imported_stop_preview">Остановить прослушивание</string>
+    <string name="imported_confirm">ОК</string>
+    <string name="imported_cancel">Отмена</string>
+    <string name="imported_use_default_all">Использовать значения по умолчанию</string>
+    <string name="imported_menu_edit">Редактировать</string>
+    <string name="imported_menu_pin">Закрепить сверху</string>
+    <string name="imported_menu_unpin">Открепить</string>
+    <string name="imported_menu_delete">Удалить</string>
+    <string name="imported_delete_title">Удалить аудио</string>
+    <string name="imported_delete_message">«%1$s» будет удалено из раздела «Звёзды». Исходный файл на телефоне останется.</string>
+    <string name="imported_delete_confirm">Удалить</string>
+    <string name="imported_storage_title">Моё аудио</string>
+    <string name="imported_storage_summary">Импортировано %1$d/%2$d · Занято %3$s</string>
+    <string name="imported_storage_clear">Очистить моё аудио</string>
+    <string name="imported_storage_clear_confirm">Все импортированные аудиофайлы будут удалены. Исходные файлы на телефоне останутся.</string>
+    <string name="imported_uninstall_notice">При удалении приложения импортированное аудио тоже удалится</string>
+    <string name="imported_file_missing">Аудиофайл не найден</string>
+    <string name="imported_import_cancelled">Импорт отменён</string>
+    <string name="imported_pin_limit">Можно закрепить не более 10 аудио</string>
 </resources>
