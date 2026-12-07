@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -391,11 +390,32 @@ fun StorageManagementDialog(
     }
 
     if (showClearImportedConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearImportedConfirm = false },
-            title = { Text(context.getString(R.string.imported_storage_clear)) },
-            text = { Text(context.getString(R.string.imported_storage_clear_confirm)) },
-            confirmButton = {
+        // 与其余弹窗统一走 FrostedGlassSheet（低版本降级为不透明实色）
+        FrostedPopup(visible = true) {
+        FrostedGlassSheet(
+            visible = true,
+            onDismissRequest = { showClearImportedConfirm = false }
+        ) {
+            Text(
+                text = context.getString(R.string.imported_storage_clear),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Text(
+                text = context.getString(R.string.imported_storage_clear_confirm),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                TextButton(onClick = { showClearImportedConfirm = false }) {
+                    Text(context.getString(R.string.imported_cancel))
+                }
                 TextButton(
                     onClick = {
                         scope.launch {
@@ -410,13 +430,9 @@ fun StorageManagementDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearImportedConfirm = false }) {
-                    Text(context.getString(R.string.imported_cancel))
-                }
             }
-        )
+        }
+        }
     }
 }
 

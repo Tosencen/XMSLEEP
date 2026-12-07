@@ -40,9 +40,13 @@ import org.xmsleep.app.audio.AudioManager
 import org.xmsleep.app.utils.Logger
 import org.xmsleep.app.ui.components.FrostedPopup
 
+/** 预设标签行默认展示的预设数量，其余由「+」收纳 */
+internal const val VISIBLE_PRESET_COUNT = 2
+
 /**
  * 默认区域组件（快捷播放预设栏）
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DefaultArea(
     soundItems: List<SoundItem>,
@@ -71,6 +75,7 @@ internal fun DefaultArea(
     presetList: List<org.xmsleep.app.preferences.PresetPrefs.PresetEntry> = emptyList(),
     verticalLayout: Boolean = false,
     onAddPreset: () -> Unit = {},
+    onShowAllPresets: () -> Unit = {},
     onRenamePreset: (Int) -> Unit = {},
     onDeletePreset: (Int) -> Unit = {}
 ) {
@@ -86,18 +91,17 @@ internal fun DefaultArea(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .padding(top = 12.dp)
                     ) {
+                        // 预设默认只展示前 2 个，其余用一个与 chip 同宽的「+」收纳：
+                        // 既保证一行放得下、名称不被裁剪，又不会让用户看不到其他预设
+                        // （点「+」会打开完整预设列表）
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                        LazyRow(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(presetList) { entry ->
+                            presetList.take(VISIBLE_PRESET_COUNT).forEach { entry ->
                                 FilterChip(
                                     onClick = { if (isEditMode) onRenamePreset(entry.id) else onActivePresetChange(entry.id) },
                                     label = { Text(entry.name) },
@@ -124,27 +128,37 @@ internal fun DefaultArea(
                                     } else null
                                 )
                             }
-                        }
-                        if (!isEditMode && presetList.size < Constants.PrefsKeys.MAX_PRESET_COUNT) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .widthIn(min = 32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .clickable { onAddPreset() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "+",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    fontWeight = FontWeight.Bold
+                            // 「+」与预设 chip 同宽同样式：有隐藏预设时用于展开完整列表，
+                            // 否则用于新建预设
+                            if (!isEditMode) {
+                                FilterChip(
+                                    onClick = {
+                                        if (presetList.size > VISIBLE_PRESET_COUNT) {
+                                            onShowAllPresets()
+                                        } else {
+                                            onAddPreset()
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "+",
+                                            modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    selected = false,
+                                    leadingIcon = if (presetList.size > VISIBLE_PRESET_COUNT) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null
                                 )
                             }
-                        } else {
-                            Spacer(modifier = Modifier.width(0.dp))
                         }
                         // 编辑按钮
                         if (showEditButton) {
@@ -195,7 +209,6 @@ internal fun DefaultArea(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
                     }
                 }
 

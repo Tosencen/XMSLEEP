@@ -1,6 +1,8 @@
 package org.xmsleep.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.xmsleep.app.Constants
 import org.xmsleep.app.R
 import org.xmsleep.app.audio.AudioCacheManager
 import org.xmsleep.app.audio.AudioManager
@@ -41,6 +45,8 @@ import org.xmsleep.app.audio.AudioResourceManager
 import org.xmsleep.app.preferences.PreferencesManager
 import org.xmsleep.app.preferences.PresetPrefs
 import org.xmsleep.app.timer.TimerManager
+import org.xmsleep.app.ui.components.FrostedGlassSheet
+import org.xmsleep.app.ui.components.FrostedPopup
 
 /**
  * 预设管理弹窗（主 Dialog + 重命名/新建预设两个 AlertDialog）
@@ -48,6 +54,7 @@ import org.xmsleep.app.timer.TimerManager
  * 从 SoundsScreen 拆出，行为不变。外部通过 [onDismiss] 关闭弹窗。
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun PresetManagementDialog(
     onDismiss: () -> Unit,
     isDefaultAreaEditMode: MutableState<Boolean>,
@@ -82,25 +89,29 @@ internal fun PresetManagementDialog(
     var renamePresetName by remember { mutableStateOf("") }
     var showNewPresetDialog by remember { mutableStateOf(false) }
     var newPresetName by remember { mutableStateOf("") }
+    // 「+」展开的完整预设列表（默认只展示前 2 个，其余收纳在这里）
+    var showAllPresets by remember { mutableStateOf(false) }
 
-    Dialog(
-        onDismissRequest = { onDismiss() }
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .heightIn(max = 600.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+    // 与其余弹窗统一走 FrostedGlassSheet：
+    // 高版本毛玻璃，低版本降级为不透明实色（与底部导航栏同一策略）。
+    // 原先使用原生 Dialog + Surface，既没有毛玻璃，低版本也仍是「弹窗实色 + 窗口变暗遮罩」，
+    // 与其他弹窗观感不一致。
+    FrostedPopup(visible = true) {
+        FrostedGlassSheet(
+            visible = true,
+            onDismissRequest = { onDismiss() }
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 600.dp)
             ) {
                 Row(
+                    // 水平内边距由 FrostedGlassSheet 的 24dp 统一提供，
+                    // 这里只留垂直间距，避免与外层叠加导致左右留白不一致
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
+                        .padding(top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -241,6 +252,7 @@ internal fun PresetManagementDialog(
                             newPresetName = context.getString(R.string.preset_name_template, nextNum)
                             showNewPresetDialog = true
                         },
+                        onShowAllPresets = { showAllPresets = true },
                         onRenamePreset = { id ->
                             val entry = presetList.find { it.id == id }
                             if (entry != null) {
@@ -262,9 +274,10 @@ internal fun PresetManagementDialog(
                 }
 
                 Row(
+                    // 同上：水平内边距交由 FrostedGlassSheet 统一处理
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -323,6 +336,58 @@ internal fun PresetManagementDialog(
                         )
                     }
                     TextButton(onClick = { onDismiss() }) {
+                        Text(context.getString(R.string.close))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAllPresets) {
+        FrostedPopup(visible = true) {
+            FrostedGlassSheet(
+                visible = true,
+                onDismissRequest = { showAllPresets = false }
+            ) {
+                Text(
+                    text = context.getString(R.string.preset),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presetList.forEach { entry ->
+                        FilterChip(
+                            onClick = {
+                                onActivePresetChange(entry.id)
+                                showAllPresets = false
+                            },
+                            label = { Text(entry.name) },
+                            selected = activePreset == entry.id
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    if (presetList.size < Constants.PrefsKeys.MAX_PRESET_COUNT) {
+                        TextButton(onClick = {
+                            showAllPresets = false
+                            val nextNum = presetList.size + 1
+                            newPresetName = context.getString(R.string.preset_name_template, nextNum)
+                            showNewPresetDialog = true
+                        }) {
+                            Text(context.getString(R.string.new_preset))
+                        }
+                    }
+                    TextButton(onClick = { showAllPresets = false }) {
                         Text(context.getString(R.string.close))
                     }
                 }
