@@ -70,6 +70,8 @@ fun FrostedGlassSheet(
     modifier: Modifier = Modifier,
     sheetColor: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
     blurRadius: Dp = 14.dp,
+    /** 面板左右外边距：内容较多的弹窗可传更小的值，让面板更宽 */
+    horizontalPadding: Dp = 32.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val resolvedHazeState = hazeState ?: LocalFrostedHazeState.current
@@ -171,7 +173,7 @@ fun FrostedGlassSheet(
 
         Surface(
             modifier = Modifier
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = horizontalPadding)
                 .graphicsLayer {
                     alpha = alphaProgress.value.coerceIn(0f, 1f)
                     scaleX = scaleProgress.value

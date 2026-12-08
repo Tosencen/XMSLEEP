@@ -89,8 +89,6 @@ internal fun PresetManagementDialog(
     var renamePresetName by remember { mutableStateOf("") }
     var showNewPresetDialog by remember { mutableStateOf(false) }
     var newPresetName by remember { mutableStateOf("") }
-    // 「+」展开的完整预设列表（默认只展示前 2 个，其余收纳在这里）
-    var showAllPresets by remember { mutableStateOf(false) }
 
     // 与其余弹窗统一走 FrostedGlassSheet：
     // 高版本毛玻璃，低版本降级为不透明实色（与底部导航栏同一策略）。
@@ -99,7 +97,9 @@ internal fun PresetManagementDialog(
     FrostedPopup(visible = true) {
         FrostedGlassSheet(
             visible = true,
-            onDismissRequest = { onDismiss() }
+            onDismissRequest = { onDismiss() },
+            // 预设弹窗内容较多，边距收窄让面板宽度接近原来的 0.95 屏宽
+            horizontalPadding = 16.dp
         ) {
             Column(
                 modifier = Modifier
@@ -252,7 +252,6 @@ internal fun PresetManagementDialog(
                             newPresetName = context.getString(R.string.preset_name_template, nextNum)
                             showNewPresetDialog = true
                         },
-                        onShowAllPresets = { showAllPresets = true },
                         onRenamePreset = { id ->
                             val entry = presetList.find { it.id == id }
                             if (entry != null) {
@@ -336,58 +335,6 @@ internal fun PresetManagementDialog(
                         )
                     }
                     TextButton(onClick = { onDismiss() }) {
-                        Text(context.getString(R.string.close))
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAllPresets) {
-        FrostedPopup(visible = true) {
-            FrostedGlassSheet(
-                visible = true,
-                onDismissRequest = { showAllPresets = false }
-            ) {
-                Text(
-                    text = context.getString(R.string.preset),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presetList.forEach { entry ->
-                        FilterChip(
-                            onClick = {
-                                onActivePresetChange(entry.id)
-                                showAllPresets = false
-                            },
-                            label = { Text(entry.name) },
-                            selected = activePreset == entry.id
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                ) {
-                    if (presetList.size < Constants.PrefsKeys.MAX_PRESET_COUNT) {
-                        TextButton(onClick = {
-                            showAllPresets = false
-                            val nextNum = presetList.size + 1
-                            newPresetName = context.getString(R.string.preset_name_template, nextNum)
-                            showNewPresetDialog = true
-                        }) {
-                            Text(context.getString(R.string.new_preset))
-                        }
-                    }
-                    TextButton(onClick = { showAllPresets = false }) {
                         Text(context.getString(R.string.close))
                     }
                 }

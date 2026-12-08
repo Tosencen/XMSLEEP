@@ -75,10 +75,11 @@ internal fun DefaultArea(
     presetList: List<org.xmsleep.app.preferences.PresetPrefs.PresetEntry> = emptyList(),
     verticalLayout: Boolean = false,
     onAddPreset: () -> Unit = {},
-    onShowAllPresets: () -> Unit = {},
     onRenamePreset: (Int) -> Unit = {},
     onDeletePreset: (Int) -> Unit = {}
 ) {
+    // 预设标签行是否已展开（默认收起，只显示前 VISIBLE_PRESET_COUNT 个）
+    var presetsExpanded by remember { mutableStateOf(false) }
     val defaultItems = remember(activePreset, pinnedSounds.value) {
         soundItems.filter { pinnedSounds.value.contains(it.sound) }
     }
@@ -93,15 +94,21 @@ internal fun DefaultArea(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                     ) {
-                        // 预设默认只展示前 2 个，其余用一个与 chip 同宽的「+」收纳：
-                        // 既保证一行放得下、名称不被裁剪，又不会让用户看不到其他预设
-                        // （点「+」会打开完整预设列表）
-                        Row(
+                        // 预设默认只展示前 2 个，其余用「+」收纳：
+                        // 点「+」就地展开全部预设，「+」变为收起箭头——不需要额外弹窗
+                        val visiblePresets = if (presetsExpanded) {
+                            presetList
+                        } else {
+                            presetList.take(VISIBLE_PRESET_COUNT)
+                        }
+                        // 用 FlowRow：展开后预设数量不定（最多 10 个），放不下时自动换行，
+                        // 名称不会被裁掉
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            presetList.take(VISIBLE_PRESET_COUNT).forEach { entry ->
+                            visiblePresets.forEach { entry ->
                                 FilterChip(
                                     onClick = { if (isEditMode) onRenamePreset(entry.id) else onActivePresetChange(entry.id) },
                                     label = { Text(entry.name) },
@@ -128,35 +135,28 @@ internal fun DefaultArea(
                                     } else null
                                 )
                             }
-                            // 「+」与预设 chip 同宽同样式：有隐藏预设时用于展开完整列表，
-                            // 否则用于新建预设
+                            // 「+」与预设 chip 同宽同样式：
+                            // 收起态点它展开全部预设，展开态变成收起箭头；
+                            // 没有更多预设时直接用于新建
                             if (!isEditMode) {
+                                val hasMore = presetList.size > VISIBLE_PRESET_COUNT
                                 FilterChip(
                                     onClick = {
-                                        if (presetList.size > VISIBLE_PRESET_COUNT) {
-                                            onShowAllPresets()
+                                        if (hasMore) {
+                                            presetsExpanded = !presetsExpanded
                                         } else {
                                             onAddPreset()
                                         }
                                     },
                                     label = {
                                         Text(
-                                            text = "+",
+                                            text = if (presetsExpanded && hasMore) "−" else "+",
                                             modifier = Modifier.defaultMinSize(minWidth = 56.dp),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold
                                         )
                                     },
-                                    selected = false,
-                                    leadingIcon = if (presetList.size > VISIBLE_PRESET_COUNT) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    } else null
+                                    selected = false
                                 )
                             }
                         }
