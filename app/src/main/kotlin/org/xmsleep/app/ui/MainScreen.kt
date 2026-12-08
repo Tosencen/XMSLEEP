@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.*
 import org.xmsleep.app.Constants
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -602,6 +603,13 @@ fun MainScreen(
                             }
                     )
                 }
+                // 冷启动时首页应直接显示，不播放从右往左的滑入动画。
+                // 该标记必须放在 Crossfade 之外：Crossfade 的 content lambda 会随
+                // targetState 变化整体重建，内部的 remember 会重置成「首次」。
+                // 用 rememberSaveable：配置变化（旋转）后保持已渲染状态，只有真正的
+                // 进程冷启动才重新置 true。
+                var hasRenderedMainTab by rememberSaveable { mutableStateOf(false) }
+
                 // 主页面：直接根据 selectedItem 切换内容（支持左右滑动切换）
                 androidx.compose.animation.Crossfade(
                     targetState = selectedItem,
@@ -657,6 +665,13 @@ fun MainScreen(
                     val slideDirection = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
                     var prevTab by remember { mutableStateOf(currentTab) }
                     LaunchedEffect(currentTab) {
+                        if (!hasRenderedMainTab) {
+                            // 冷启动首帧：直接停在原位，不做滑入
+                            hasRenderedMainTab = true
+                            slideDirection.floatValue = 1f
+                            slideOffset.snapTo(0f)
+                            return@LaunchedEffect
+                        }
                         val fromPos = tabOrder[prevTab] ?: 0
                         val toPos = tabOrder[currentTab] ?: 0
                         val direction = if (toPos > fromPos) 1f else -1f

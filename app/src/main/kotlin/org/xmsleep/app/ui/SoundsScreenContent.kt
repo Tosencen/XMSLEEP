@@ -40,9 +40,6 @@ import org.xmsleep.app.audio.AudioManager
 import org.xmsleep.app.utils.Logger
 import org.xmsleep.app.ui.components.FrostedPopup
 
-/** 预设标签行默认展示的预设数量，其余由「+」收纳 */
-internal const val VISIBLE_PRESET_COUNT = 2
-
 /**
  * 默认区域组件（快捷播放预设栏）
  */
@@ -78,8 +75,6 @@ internal fun DefaultArea(
     onRenamePreset: (Int) -> Unit = {},
     onDeletePreset: (Int) -> Unit = {}
 ) {
-    // 预设标签行是否已展开（默认收起，只显示前 VISIBLE_PRESET_COUNT 个）
-    var presetsExpanded by remember { mutableStateOf(false) }
     val defaultItems = remember(activePreset, pinnedSounds.value) {
         soundItems.filter { pinnedSounds.value.contains(it.sound) }
     }
@@ -94,21 +89,19 @@ internal fun DefaultArea(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                     ) {
-                        // 预设默认只展示前 2 个，其余用「+」收纳：
-                        // 点「+」就地展开全部预设，「+」变为收起箭头——不需要额外弹窗
-                        val visiblePresets = if (presetsExpanded) {
-                            presetList
-                        } else {
-                            presetList.take(VISIBLE_PRESET_COUNT)
-                        }
-                        // 用 FlowRow：展开后预设数量不定（最多 10 个），放不下时自动换行，
-                        // 名称不会被裁掉
-                        FlowRow(
+                        // 预设 chip 横向滚动、只占一排，右边固定一个「+」按钮。
+                        // 注意：这里不能用 Arrangement.SpaceBetween —— LazyRow 用了 weight(1f)
+                        // 已占满剩余宽度，SpaceBetween 无空间可分，「+」会直接叠在最后一个
+                        // chip 上（预设名被截断）。
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            visiblePresets.forEach { entry ->
+                        LazyRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(presetList) { entry ->
                                 FilterChip(
                                     onClick = { if (isEditMode) onRenamePreset(entry.id) else onActivePresetChange(entry.id) },
                                     label = { Text(entry.name) },
@@ -135,22 +128,15 @@ internal fun DefaultArea(
                                     } else null
                                 )
                             }
-                            // 「+」与预设 chip 同宽同样式：
-                            // 收起态点它展开全部预设，展开态变成收起箭头；
-                            // 没有更多预设时直接用于新建
+                        }
+                            // 「+」固定在右侧，样式与宽度同预设 chip
                             if (!isEditMode) {
-                                val hasMore = presetList.size > VISIBLE_PRESET_COUNT
+                                Spacer(modifier = Modifier.width(8.dp))
                                 FilterChip(
-                                    onClick = {
-                                        if (hasMore) {
-                                            presetsExpanded = !presetsExpanded
-                                        } else {
-                                            onAddPreset()
-                                        }
-                                    },
+                                    onClick = { onAddPreset() },
                                     label = {
                                         Text(
-                                            text = if (presetsExpanded && hasMore) "−" else "+",
+                                            text = "+",
                                             modifier = Modifier.defaultMinSize(minWidth = 56.dp),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold
