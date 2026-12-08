@@ -3,6 +3,7 @@ package org.xmsleep.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -129,21 +130,29 @@ internal fun DefaultArea(
                                 )
                             }
                         }
-                            // 「+」固定在右侧，样式与宽度同预设 chip
+                            // 「+」固定在右侧：正方形按钮，与预设 chip 等高（32dp）、
+                            // 描边样式一致，不再是长方形
                             if (!isEditMode) {
                                 Spacer(modifier = Modifier.width(8.dp))
-                                FilterChip(
-                                    onClick = { onAddPreset() },
-                                    label = {
-                                        Text(
-                                            text = "+",
-                                            modifier = Modifier.defaultMinSize(minWidth = 56.dp),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outline,
+                                            shape = RoundedCornerShape(8.dp)
                                         )
-                                    },
-                                    selected = false
-                                )
+                                        .clickable { onAddPreset() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = context.getString(R.string.new_preset),
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                         // 编辑按钮
