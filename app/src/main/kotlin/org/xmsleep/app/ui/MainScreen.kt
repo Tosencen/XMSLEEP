@@ -389,8 +389,31 @@ fun MainScreen(
     // 监听当前路由，判断是否在二级页面
     val currentBackStackEntry by navigator.navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val isInSecondaryPage = currentRoute in listOf("theme", "local_audio", "quoteHistory", "flipclock", "tomato_timer", "diary", "breathing_detail/{methodId}", "meditation/{categoryId}/{sessionId}", "meditation/{categoryId}")
+    val secondaryRoutes = remember {
+        setOf(
+            "theme", "local_audio", "quoteHistory", "flipclock", "tomato_timer",
+            "diary", "breathing_detail/{methodId}",
+            "meditation/{categoryId}/{sessionId}", "meditation/{categoryId}"
+        )
+    }
+    val isInSecondaryPage = currentRoute in secondaryRoutes
     val isMainRoute = !isInSecondaryPage  // 主页面 = 不在二级页面
+
+    // 用于区分「从其他 tab 切到设置」与「从二级页面返回设置」：
+    // 后者由 NavHost 的 popEnterTransition 提供从左滑入，设置页常驻层不能再从右滑入，
+    // 否则返回时方向反了（向左走）且与淡入淡出叠加。
+    // lastRoute 在 NavHost 之外，不随 composable("main") 重建而丢失。
+    var lastRoute by remember { mutableStateOf<String?>(null) }
+    val returnedFromSecondary = currentRoute == "main" && lastRoute in secondaryRoutes
+    LaunchedEffect(currentRoute) {
+        lastRoute = currentRoute
+    }
+
+    // 主 tab 的横向滑入只在「用户主动切换 tab」时播放：
+    // 冷启动（初始值相同）与从二级页返回（selectedItem 未变）都不应重播，
+    // 否则返回时主内容会与 NavHost 的 popEnterTransition 反向叠加。
+    var lastSelectedItem by remember { mutableIntStateOf(selectedItem) }
+    val isTabSwitch = selectedItem != lastSelectedItem
     val isFlipClockPage = currentRoute == "flipclock"
     
     // 翻页时钟页面隐藏系统栏（延迟2秒执行）
@@ -467,7 +490,33 @@ fun MainScreen(
                     NavHost(
                         navController = navigator.navController,
                         startDestination = "main",
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        // 二级页面进出方向对称：进入从右滑入、返回向右滑出。
+                        // 旧页只做 1/4 屏视差，减轻双页同帧位移的开销。
+                        enterTransition = {
+                            slideInHorizontally(
+                                initialOffsetX = { it },
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(220))
+                        },
+                        exitTransition = {
+                            slideOutHorizontally(
+                                targetOffsetX = { -it / 4 },
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(220))
+                        },
+                        popEnterTransition = {
+                            slideInHorizontally(
+                                initialOffsetX = { -it / 4 },
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(220))
+                        },
+                        popExitTransition = {
+                            slideOutHorizontally(
+                                targetOffsetX = { it },
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(220))
+                        }
                     ) {
             // 主页面路由（显示 AnimatedContent）
             composable("main") {
@@ -497,19 +546,28 @@ fun MainScreen(
                 // ① 设置页常驻层：首次访问后保留实例，切回时零重建（保留滚动位置与弹窗状态）
                 if (settingsVisited) {
                     val settingsActive = selectedItem == 3
-                    // 每次激活都在首帧绘制前就位于屏外：remember(settingsActive) 让 slide 激活瞬间
-                    // 必为 1f（否则上次动画残留的 0f / 首次进入 width=0 会让设置页先在最终位置
-                    // 闪现一次、被拽回屏外后再滑入——即"出现两次"）
+                    // 从其他 tab 激活时首帧就位于屏外：remember(settingsActive) 让 slide
+                    // 激活瞬间为 1f（否则上次动画残留的 0f / 首次进入 width=0 会让设置页
+                    // 先在最终位置闪现一次、被拽回屏外后再滑入——即"出现两次"）。
+                    // 但从二级页面返回时为 0f，见下方 LaunchedEffect。
                     val settingsSlide = remember(settingsActive) {
-                        androidx.compose.animation.core.Animatable(1f)
+                        androidx.compose.animation.core.Animatable(
+                            if (returnedFromSecondary) 0f else 1f
+                        )
                     }
                     LaunchedEffect(settingsActive) {
                         if (settingsActive) {
-                            settingsSlide.snapTo(1f)
-                            settingsSlide.animateTo(
-                                0f,
-                                animationSpec = tween(220, easing = FastOutSlowInEasing)
-                            )
+                            if (returnedFromSecondary) {
+                                // 从二级页返回：主页面已由 popEnterTransition 从左滑入，
+                                // 设置页直接停在原位，避免再播一次「从右往左」导致方向相反
+                                settingsSlide.snapTo(0f)
+                            } else {
+                                settingsSlide.snapTo(1f)
+                                settingsSlide.animateTo(
+                                    0f,
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                )
+                            }
                         }
                     }
                     Box(
@@ -665,11 +723,13 @@ fun MainScreen(
                     val slideDirection = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
                     var prevTab by remember { mutableStateOf(currentTab) }
                     LaunchedEffect(currentTab) {
-                        if (!hasRenderedMainTab) {
-                            // 冷启动首帧：直接停在原位，不做滑入
+                        if (!hasRenderedMainTab || !isTabSwitch) {
+                            // 冷启动首帧或从二级页面返回：直接停在原位，不播从右滑入
                             hasRenderedMainTab = true
                             slideDirection.floatValue = 1f
                             slideOffset.snapTo(0f)
+                            prevTab = currentTab
+                            lastSelectedItem = selectedItem
                             return@LaunchedEffect
                         }
                         val fromPos = tabOrder[prevTab] ?: 0
@@ -677,6 +737,7 @@ fun MainScreen(
                         val direction = if (toPos > fromPos) 1f else -1f
                         slideDirection.floatValue = direction
                         prevTab = currentTab
+                        lastSelectedItem = selectedItem
                         slideOffset.snapTo(1f)
                         slideOffset.animateTo(
                             0f,
