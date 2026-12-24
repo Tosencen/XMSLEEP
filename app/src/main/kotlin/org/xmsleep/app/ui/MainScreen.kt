@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.Brush
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import org.xmsleep.app.ui.components.LocalFrostedHazeState
 import org.xmsleep.app.ui.components.BlurCapability
 import org.xmsleep.app.ui.components.AnimatedBottomNav
@@ -80,7 +79,7 @@ import android.widget.Toast
 /**
  * 主屏幕 - 包含底部导航和页面切换
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     darkMode: DarkModeOption,
