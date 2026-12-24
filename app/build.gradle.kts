@@ -8,12 +8,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Firebase：无 google-services.json 时跳过，保证 F-Droid/CI 无此文件也能构建
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-    apply(plugin = "com.google.firebase.crashlytics")
-}
-
 android {
     namespace = "org.xmsleep.app"
     compileSdk = 35
@@ -177,11 +171,6 @@ dependencies {
     // Lottie - 用于显示JSON动画
     implementation("com.airbnb.android:lottie:6.3.0")
     implementation("com.airbnb.android:lottie-compose:6.3.0")
-    
-    // Firebase - 匿名使用统计与崩溃上报（不采集个人身份信息）
-    implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
-    implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-crashlytics")
     
     // ExoPlayer/Media3 - 用于无缝循环播放音频（声音模块需要）
     implementation("androidx.media3:media3-exoplayer:1.8.0")

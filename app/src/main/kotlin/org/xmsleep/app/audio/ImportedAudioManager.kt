@@ -7,7 +7,10 @@ import android.os.StatFs
 import android.provider.OpenableColumns
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +54,8 @@ object ImportedAudioManager {
     private const val COPY_BUFFER_SIZE = 64 * 1024
 
     private val gson = Gson()
+    // 启动期后台校验/清理用的作用域（单例生命周期，任务一次性）
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _audios = MutableStateFlow<List<ImportedAudio>>(emptyList())
 
@@ -89,20 +94,25 @@ object ImportedAudioManager {
     }
 
     /**
-     * 进程内初始化一次：读取元数据、剔除文件已丢失的条目、清理孤儿文件。
+     * 进程内初始化一次：主线程只读取并发布元数据（保证 getById / UI 立即可用），
+     * 文件存在性校验与孤儿清理放到 IO 线程，避免阻塞冷启动。
      */
     fun initialize(context: Context) {
         if (initialized) return
         initialized = true
         val appContext = context.applicationContext
         val stored = readMetadata(appContext)
-        val valid = stored.filter { File(getDir(appContext), it.fileName).exists() }
-        if (valid.size != stored.size) {
-            Logger.w(TAG, "移除 ${stored.size - valid.size} 个文件已丢失的导入音频")
-            writeMetadata(appContext, valid)
+        publish(appContext, stored)
+
+        scope.launch {
+            val valid = stored.filter { File(getDir(appContext), it.fileName).exists() }
+            if (valid.size != stored.size) {
+                Logger.w(TAG, "移除 ${stored.size - valid.size} 个文件已丢失的导入音频")
+                writeMetadata(appContext, valid)
+                publish(appContext, valid)
+            }
+            cleanupOrphans(appContext, valid.map { it.fileName }.toSet())
         }
-        cleanupOrphans(appContext, valid.map { it.fileName }.toSet())
-        publish(appContext, valid)
     }
 
     /** 重新从存储读取（不做孤儿清理，避免误删正在导入的副本） */
@@ -322,8 +332,10 @@ object ImportedAudioManager {
     }
 
     private fun cleanupOrphans(context: Context, referenced: Set<String>) {
+        // 只清理 5 分钟前的文件，避免误删正在 stage（复制中尚未入库）的导入副本
+        val cutoff = System.currentTimeMillis() - 5 * 60 * 1000L
         getDir(context).listFiles()?.forEach { file ->
-            if (file.isFile && file.name !in referenced) {
+            if (file.isFile && file.name !in referenced && file.lastModified() < cutoff) {
                 runCatching { file.delete() }
             }
         }
