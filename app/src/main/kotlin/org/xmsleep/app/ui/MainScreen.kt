@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -399,8 +398,8 @@ fun MainScreen(
     val isMainRoute = !isInSecondaryPage  // 主页面 = 不在二级页面
 
     // 用于区分「从其他 tab 切到设置」与「从二级页面返回设置」：
-    // 后者由 NavHost 的 popEnterTransition 提供从左滑入，设置页常驻层不能再从右滑入，
-    // 否则返回时方向反了（向左走）且与淡入淡出叠加。
+    // 后者由 NavHost 的 popEnterTransition 提供淡入回位，设置页常驻层不能再播入场，
+    // 否则返回时入场动画会重复叠加。
     // lastRoute 在 NavHost 之外，不随 composable("main") 重建而丢失。
     var lastRoute by remember { mutableStateOf<String?>(null) }
     val returnedFromSecondary = currentRoute == "main" && lastRoute in secondaryRoutes
@@ -408,9 +407,9 @@ fun MainScreen(
         lastRoute = currentRoute
     }
 
-    // 主 tab 的横向滑入只在「用户主动切换 tab」时播放：
+    // 主 tab 的入场动画只在「用户主动切换 tab」时播放：
     // 冷启动（初始值相同）与从二级页返回（selectedItem 未变）都不应重播，
-    // 否则返回时主内容会与 NavHost 的 popEnterTransition 反向叠加。
+    // 否则返回时主内容会与 NavHost 的 popEnterTransition 叠加。
     var lastSelectedItem by remember { mutableIntStateOf(selectedItem) }
     val isTabSwitch = selectedItem != lastSelectedItem
     val isFlipClockPage = currentRoute == "flipclock"
@@ -486,42 +485,170 @@ fun MainScreen(
                         LocalFrostedHazeState provides null,
                         org.xmsleep.app.ui.components.LocalFrostedDialogHost provides frostedDialogHost
                     ) {
+                    // 设置层必须在 NavHost 之外：NavHost 的 AnimatedContent 在 pop 回 main 时
+                    // 会 dispose 并重建整个 main composition，若设置层在其中会全量组合（~44ms）。
+                    // 这里始终挂载，次级页由 NavHost(zIndex 2f) 盖在上面；设置页激活时
+                    // 提升到 zIndex 3f 以便正常接收点击。
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    var settingsVisited by rememberSaveable { mutableStateOf(false) }
+                    if (selectedItem == 3) settingsVisited = true
+                    // ① 设置页常驻层（NavHost 之外）：始终挂载，不随 NavHost 的 AnimatedContent dispose
+                    if (settingsVisited) {
+                        val settingsActive = selectedItem == 3
+                        // 从其他 tab 激活时首帧就处于缩小态：remember(settingsActive) 让进度
+                        // 激活瞬间为 0f（否则上次动画残留的 1f 会让设置页先在最终尺寸闪现一次）。
+                        // 但从二级页面返回时为 1f，见下方 LaunchedEffect。
+                        val settingsEnter = remember(settingsActive) {
+                            androidx.compose.animation.core.Animatable(
+                                if (returnedFromSecondary) 1f else 0f
+                            )
+                        }
+                        LaunchedEffect(settingsActive) {
+                            if (settingsActive) {
+                                if (returnedFromSecondary) {
+                                    // 从二级页返回：主页面已由 popEnterTransition 淡入回位，
+                                    // 设置页直接停在最终态，避免再播一次入场
+                                    settingsEnter.snapTo(1f)
+                                } else {
+                                    settingsEnter.snapTo(0f)
+                                    settingsEnter.animateTo(
+                                        1f,
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (settingsActive && isMainRoute && !simpleMode) 3f else 0f)
+                                .alpha(if (settingsActive && isMainRoute && !simpleMode) 1f else 0f)
+                                .graphicsLayer {
+                                    // 纯绘制层缩放 + 淡入，不触发重新布局；隐藏时外层 alpha 已置 0
+                                    val p = settingsEnter.value
+                                    scaleX = 0.94f + 0.06f * p
+                                    scaleY = 0.94f + 0.06f * p
+                                    alpha = p
+                                }
+                        ) {
+                            SettingsScreen(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(paddingValues),
+                                hideAnimation = hideAnimation,
+                                onHideAnimationChange = onHideAnimationChange,
+                                backgroundSelection = backgroundSelection,
+                                onBackgroundSelectionChange = onBackgroundSelectionChange,
+                                paletteColors = paletteColors,
+                                currentColor = selectedColor,
+                                onColorChange = onColorChange,
+                                backgroundOpacity = backgroundOpacity,
+                                backgroundBlurRadius = backgroundBlurRadius,
+                                onBackgroundOpacityChange = onBackgroundOpacityChange,
+                                onBackgroundBlurRadiusChange = onBackgroundBlurRadiusChange,
+                                updateViewModel = updateViewModel,
+                                currentLanguage = currentLanguage,
+                                selectedLanguageCode = selectedLanguageCode,
+                                onLanguageCodeChange = onLanguageCodeChange,
+                                customBackgroundUri = customBackgroundUri,
+                                // remember 固定回调实例：切 tab 时参数全部相等，
+                                // SettingsScreen 整树跳过（否则每次切换都全量重组设置页）
+                                onScrollDetected = remember {
+                                    {
+                                        // 滚动时，触发浮动按钮收缩
+                                        shouldCollapseFloatingButton = true
+                                        scope.launch {
+                                            delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
+                                            shouldCollapseFloatingButton = false
+                                        }
+                                    }
+                                },
+                                onNavigateToTheme = remember {
+                                    { navigator.navigateToTheme() }
+                                },
+                                onNavigateToQuoteHistory = remember {
+                                    { navigator.navigateToQuoteHistory() }
+                                },
+                                onNavigateToFlipClock = remember {
+                                    { navigator.navigateToFlipClock() }
+                                },
+                                onNavigateToDiary = remember {
+                                    { navigator.navigateToDiary() }
+                                },
+                                pinnedSounds = pinnedSounds,
+                                locationPermissionLauncher = locationPermissionLauncher,
+                                onShowDeveloperLetter = remember { { showDeveloperLetter = true } },
+                                onEnterSimpleMode = remember { { simpleMode = true } },
+                                onPickCustomBackground = onPickCustomBackground,
+                                customBackgroundThumbnail = customBackgroundThumbnail,
+                                pendingCustomBgUri = pendingCustomBgUri,
+                                pendingCustomBgThumbnail = pendingCustomBgThumbnail,
+                                pendingCustomBgColor = pendingCustomBgColor,
+                                onCommitCustomBg = onCommitCustomBg,
+                                onCancelCustomBg = onCancelCustomBg,
+                                onCustomColorChange = onCustomColorChange
+                            )
+                        }
+                    }
+                    // ② 输入屏蔽层：常驻挂载（避免挂/卸触发全量 measure），拦截穿透点击到已隐藏的设置行。
+                    //    声明于 NavHost(zIndex 2f) 之下、设置层(zIndex 0f) 之上：
+                    //    NavHost 内容先收到事件（正常点击/滑动不受影响），隐藏的设置行最后收到已被消费的事件（被拦截）。
+                    if (settingsVisited) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(1f)
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false).consume()
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            event.changes.forEach { it.consume() }
+                                            if (event.changes.none { it.pressed }) break
+                                        }
+                                    }
+                                }
+                        )
+                    }
                     NavHost(
                         navController = navigator.navController,
                         startDestination = "main",
-                        modifier = Modifier.fillMaxSize(),
-                        // 二级页面进出方向对称：进入从右滑入、返回向右滑出。
-                        // 旧页只做 1/4 屏视差，减轻双页同帧位移的开销。
+                        modifier = Modifier.fillMaxSize().zIndex(2f),
+                        // 页面切换统一为「缩放 + 淡入淡出」，不带左右方向，共用 220ms 配方。
+                        // 返回时新页（main）只淡入不缩放：main 内含设置页大列表，
+                        // 逐帧缩放会重绘整棵树造成卡顿；缩小效果由旧页 scaleOut 承担。
                         enterTransition = {
-                            slideInHorizontally(
-                                initialOffsetX = { it },
+                            androidx.compose.animation.scaleIn(
+                                initialScale = 0.94f,
                                 animationSpec = tween(220, easing = FastOutSlowInEasing)
                             ) + fadeIn(animationSpec = tween(220))
                         },
                         exitTransition = {
-                            slideOutHorizontally(
-                                targetOffsetX = { -it / 4 },
+                            androidx.compose.animation.scaleOut(
+                                targetScale = 0.94f,
                                 animationSpec = tween(220, easing = FastOutSlowInEasing)
                             ) + fadeOut(animationSpec = tween(220))
                         },
-                        popEnterTransition = {
-                            slideInHorizontally(
-                                initialOffsetX = { -it / 4 },
-                                animationSpec = tween(220, easing = FastOutSlowInEasing)
-                            ) + fadeIn(animationSpec = tween(220))
-                        },
+                        popEnterTransition = { fadeIn(animationSpec = tween(220)) },
                         popExitTransition = {
-                            slideOutHorizontally(
-                                targetOffsetX = { it },
+                            androidx.compose.animation.scaleOut(
+                                targetScale = 0.94f,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(220))
+                        },
+                        // navigation-compose 2.10 起，预测式返回（手势返回）走独立的
+                        // predictivePop* 通道；补传成同一配方，避免默认 fadeIn + scaleOut(0.7)
+                        // 与其余切换样式不一致。
+                        predictivePopEnterTransition = { _ -> fadeIn(animationSpec = tween(220)) },
+                        predictivePopExitTransition = { _ ->
+                            androidx.compose.animation.scaleOut(
+                                targetScale = 0.94f,
                                 animationSpec = tween(220, easing = FastOutSlowInEasing)
                             ) + fadeOut(animationSpec = tween(220))
                         }
                     ) {
             // 主页面路由（显示 AnimatedContent）
             composable("main") {
-                // 设置页常驻缓存：首次进入后不再销毁，切回时零重建（保留滚动位置与弹窗状态）
-                var settingsVisited by remember { mutableStateOf(false) }
-                if (selectedItem == 3) settingsVisited = true
                 if (simpleMode) {
                     Box(
                         modifier = Modifier
@@ -540,127 +667,8 @@ fun MainScreen(
                     }
                     return@composable
                 }
-                // 主页面容器：① 设置页常驻缓存层 ② 隐藏时输入屏蔽层 ③ 主 tab Crossfade
                 Box(modifier = Modifier.fillMaxSize()) {
-                // ① 设置页常驻层：首次访问后保留实例，切回时零重建（保留滚动位置与弹窗状态）
-                if (settingsVisited) {
-                    val settingsActive = selectedItem == 3
-                    // 从其他 tab 激活时首帧就位于屏外：remember(settingsActive) 让 slide
-                    // 激活瞬间为 1f（否则上次动画残留的 0f / 首次进入 width=0 会让设置页
-                    // 先在最终位置闪现一次、被拽回屏外后再滑入——即"出现两次"）。
-                    // 但从二级页面返回时为 0f，见下方 LaunchedEffect。
-                    val settingsSlide = remember(settingsActive) {
-                        androidx.compose.animation.core.Animatable(
-                            if (returnedFromSecondary) 0f else 1f
-                        )
-                    }
-                    LaunchedEffect(settingsActive) {
-                        if (settingsActive) {
-                            if (returnedFromSecondary) {
-                                // 从二级页返回：主页面已由 popEnterTransition 从左滑入，
-                                // 设置页直接停在原位，避免再播一次「从右往左」导致方向相反
-                                settingsSlide.snapTo(0f)
-                            } else {
-                                settingsSlide.snapTo(1f)
-                                settingsSlide.animateTo(
-                                    0f,
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing)
-                                )
-                            }
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .zIndex(if (settingsActive) 3f else 0f)
-                            .alpha(if (settingsActive) 1f else 0f)
-                            .graphicsLayer {
-                                // 用 layer 自身 size：布局后首帧即可取到宽度，
-                                // 不依赖 onSizeChanged 状态回写（回写晚于首帧绘制）
-                                translationX =
-                                    if (settingsActive) settingsSlide.value * size.width else 0f
-                            }
-                    ) {
-                        SettingsScreen(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(paddingValues),
-                            hideAnimation = hideAnimation,
-                            onHideAnimationChange = onHideAnimationChange,
-                            backgroundSelection = backgroundSelection,
-                            onBackgroundSelectionChange = onBackgroundSelectionChange,
-                            paletteColors = paletteColors,
-                            currentColor = selectedColor,
-                            onColorChange = onColorChange,
-                            backgroundOpacity = backgroundOpacity,
-                            backgroundBlurRadius = backgroundBlurRadius,
-                            onBackgroundOpacityChange = onBackgroundOpacityChange,
-                            onBackgroundBlurRadiusChange = onBackgroundBlurRadiusChange,
-                            updateViewModel = updateViewModel,
-                            currentLanguage = currentLanguage,
-                            selectedLanguageCode = selectedLanguageCode,
-                            onLanguageCodeChange = onLanguageCodeChange,
-                            customBackgroundUri = customBackgroundUri,
-                            // remember 固定回调实例：切 tab 时参数全部相等，
-                            // SettingsScreen 整树跳过（否则每次切换都全量重组设置页）
-                            onScrollDetected = remember {
-                                {
-                                    // 滚动时，触发浮动按钮收缩
-                                    shouldCollapseFloatingButton = true
-                                    scope.launch {
-                                        delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
-                                        shouldCollapseFloatingButton = false
-                                    }
-                                }
-                            },
-                            onNavigateToTheme = remember {
-                                { navigator.navigateToTheme() }
-                            },
-                            onNavigateToQuoteHistory = remember {
-                                { navigator.navigateToQuoteHistory() }
-                            },
-                            onNavigateToFlipClock = remember {
-                                { navigator.navigateToFlipClock() }
-                            },
-                            onNavigateToDiary = remember {
-                                { navigator.navigateToDiary() }
-                            },
-                            pinnedSounds = pinnedSounds,
-                            locationPermissionLauncher = locationPermissionLauncher,
-                            onShowDeveloperLetter = remember { { showDeveloperLetter = true } },
-                            onEnterSimpleMode = remember { { simpleMode = true } },
-                            onPickCustomBackground = onPickCustomBackground,
-                            customBackgroundThumbnail = customBackgroundThumbnail,
-                            pendingCustomBgUri = pendingCustomBgUri,
-                            pendingCustomBgThumbnail = pendingCustomBgThumbnail,
-                            pendingCustomBgColor = pendingCustomBgColor,
-                            onCommitCustomBg = onCommitCustomBg,
-                            onCancelCustomBg = onCancelCustomBg,
-                            onCustomColorChange = onCustomColorChange
-                        )
-                    }
-                }
-                // ② 输入屏蔽层：常驻挂载（避免挂/卸触发全量 measure），拦截穿透点击到已隐藏的设置行。
-                //    声明于 Crossfade(zIndex 2f) 之下、设置层(zIndex 0f) 之上：
-                //    主页内容先收到事件（正常点击/滑动不受影响），隐藏的设置行最后收到已被消费的事件（被拦截）。
-                if (settingsVisited) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .zIndex(1f)
-                            .pointerInput(Unit) {
-                                awaitEachGesture {
-                                    awaitFirstDown(requireUnconsumed = false).consume()
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        event.changes.forEach { it.consume() }
-                                        if (event.changes.none { it.pressed }) break
-                                    }
-                                }
-                            }
-                    )
-                }
-                // 冷启动时首页应直接显示，不播放从右往左的滑入动画。
+                // 冷启动时首页应直接显示，不播放入场动画。
                 // 该标记必须放在 Crossfade 之外：Crossfade 的 content lambda 会随
                 // targetState 变化整体重建，内部的 remember 会重置成「首次」。
                 // 用 rememberSaveable：配置变化（旋转）后保持已渲染状态，只有真正的
@@ -710,36 +718,26 @@ fun MainScreen(
                                 accumulatedDrag += dragAmount
                             }
                         },
-                    // 不做淡入淡出（旧页立即移除、新页立即挂载），横向滑动由下方 graphicsLayer 独立完成，
+                    // 不做淡入淡出（旧页立即移除、新页立即挂载），缩放淡入由下方 graphicsLayer 独立完成，
                     // 避免 AnimatedContent/Crossfade 的双页共存造成主线程阻塞
                     animationSpec = tween(0),
                     label = "tab_switch"
                 ) { currentTab ->
-                    // 新页面横向滑入：用 graphicsLayer 位移实现，不做双页共存，
+                    // 新页面缩放淡入：用 graphicsLayer 实现，不做双页共存，
                     // 避免 AnimatedContent 同时渲染新旧两页导致的严重掉帧
-                    val tabOrder = remember { mapOf(1 to 0, 2 to 1, 5 to 2, 4 to 3, 3 to 4) }
-                    val slideOffset = remember { androidx.compose.animation.core.Animatable(0f) }
-                    val slideDirection = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-                    var prevTab by remember { mutableStateOf(currentTab) }
+                    val enterProgress = remember { androidx.compose.animation.core.Animatable(1f) }
                     LaunchedEffect(currentTab) {
                         if (!hasRenderedMainTab || !isTabSwitch) {
-                            // 冷启动首帧或从二级页面返回：直接停在原位，不播从右滑入
+                            // 冷启动首帧或从二级页面返回：直接停在最终态，不播入场
                             hasRenderedMainTab = true
-                            slideDirection.floatValue = 1f
-                            slideOffset.snapTo(0f)
-                            prevTab = currentTab
+                            enterProgress.snapTo(1f)
                             lastSelectedItem = selectedItem
                             return@LaunchedEffect
                         }
-                        val fromPos = tabOrder[prevTab] ?: 0
-                        val toPos = tabOrder[currentTab] ?: 0
-                        val direction = if (toPos > fromPos) 1f else -1f
-                        slideDirection.floatValue = direction
-                        prevTab = currentTab
                         lastSelectedItem = selectedItem
-                        slideOffset.snapTo(1f)
-                        slideOffset.animateTo(
-                            0f,
+                        enterProgress.snapTo(0f)
+                        enterProgress.animateTo(
+                            1f,
                             animationSpec = tween(220, easing = FastOutSlowInEasing)
                         )
                     }
@@ -749,15 +747,16 @@ fun MainScreen(
                         delay(Constants.COLLAPSE_DELAY_MS) // 短暂延迟后重置
                         shouldCollapseFloatingButton = false
                     }
-                    var pageWidthPx by remember { mutableIntStateOf(0) }
-                    val slideModifier = Modifier
+                    val enterModifier = Modifier
                         .fillMaxSize()
-                        .onSizeChanged { pageWidthPx = it.width }
                         .graphicsLayer {
-                            // 新页面从切换方向侧滑入，用 translationX 避免触发重新布局
-                            translationX = slideOffset.value * slideDirection.floatValue * pageWidthPx
+                            // 纯绘制层缩放 + 淡入，避免触发重新布局
+                            val p = enterProgress.value
+                            scaleX = 0.94f + 0.06f * p
+                            scaleY = 0.94f + 0.06f * p
+                            alpha = p
                         }
-                    Box(modifier = slideModifier) {
+                    Box(modifier = enterModifier) {
                     when (currentTab) {
                         1 -> {
                             // 白噪音页面
@@ -961,6 +960,7 @@ fun MainScreen(
                 )
             }
         }
+                    } // 设置层容器 Box 闭合
                     } // CompositionLocalProvider(null) 闭合，屏蔽 hazeMaskState 进入屏内
                 }
             }
